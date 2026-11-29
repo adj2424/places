@@ -1,20 +1,14 @@
+import { isLatLng } from '../map/display-geocode'
+import { isSearchRecord } from '../search/search-history'
+import { resolveBaseUrl } from './api-base-url'
 import type {
   FindPlacesRequest,
   FindPlacesResult,
+  FindPlacesResponse,
   NearbyPlace,
 } from './types'
 
-const DEFAULT_BASE_URL = 'http://127.0.0.1:3001'
-
 const TOO_MANY_TYPES_ERROR = 'google too many types included in primary types'
-
-function resolveBaseUrl(): string {
-  const fromEnv = import.meta.env.VITE_PLACES_BASE_URL
-  if (typeof fromEnv === 'string' && fromEnv.trim().length > 0) {
-    return fromEnv.replace(/\/$/, '')
-  }
-  return DEFAULT_BASE_URL
-}
 
 function isNearbyPlace(value: unknown): value is NearbyPlace {
   if (typeof value !== 'object' || value === null) {
@@ -83,7 +77,9 @@ export async function findPlaces(
       return { ok: false, kind: 'retryable' }
     }
 
-    const { places, total, googlePlacesApiCalls } = payload as {
+    const { places, total, googlePlacesApiCalls, origin, history } = payload as {
+      origin?: unknown
+      history?: unknown
       places?: unknown
       total?: unknown
       googlePlacesApiCalls?: unknown
@@ -95,7 +91,15 @@ export async function findPlaces(
       return { ok: false, kind: 'retryable' }
     }
 
-    const data = { places, total }
+    const data: FindPlacesResponse = { places, total }
+    if (isLatLng(origin)) data.origin = origin
+    if (history && typeof history === 'object' && 'status' in history) {
+      if (history.status === 'saved' && 'record' in history && isSearchRecord(history.record)) {
+        data.history = { status: 'saved', record: history.record }
+      } else {
+        data.history = { status: 'unavailable' }
+      }
+    }
     if (
       typeof googlePlacesApiCalls === 'number' &&
       Number.isSafeInteger(googlePlacesApiCalls) &&

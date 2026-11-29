@@ -1,3 +1,6 @@
+import type { LatLng } from '../map/display-geocode'
+import type { SearchRecord } from '../search/search-history'
+
 export type NearbyPlace = {
   id: string
   name?: string
@@ -10,6 +13,8 @@ export type NearbyPlace = {
 export type FindPlacesResponse = {
   places: NearbyPlace[]
   total: number
+  origin?: LatLng
+  history?: { status: 'saved'; record: SearchRecord } | { status: 'unavailable' }
   googlePlacesApiCalls?: number
 }
 

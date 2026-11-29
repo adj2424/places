@@ -12,13 +12,13 @@ Layer map and outbound adapters: [architecture.md](./architecture.md). Glossary:
 | Version | v1 |
 | Authentication | None |
 | Content-Type | `application/json` for `POST /find-places` |
-| JSON body limit | 32 KiB (`express.json` in `buildApp`) |
+| JSON body limit | 32 KiB |
 
 ## Servers
 
 | URL | Notes |
 |-----|-------|
-| `http://127.0.0.1:{PORT}` | Default `PORT` is **3001** (`back/src/composition/config.ts`). The process listens on all interfaces; `127.0.0.1` is the usual local caller convention. |
+| `http://127.0.0.1:{PORT}` | Default `PORT` is **3001** (`back/src/composition/config.ts`). The default listener is `127.0.0.1`. Set `HOST=::1` for IPv6 loopback. |
 
 Process startup requires `GOOGLE_API_KEY`, `GOOGLE_PLACES_BASE_URL`, and `GOOGLE_GEOCODING_BASE_URL` (see `back/.env.example`). Missing config prevents listen; that is not an HTTP response.
 
@@ -29,6 +29,21 @@ Product docs (CONCEPTS **Health** / **Upstream unavailability**, AGENTS adapter 
 ---
 
 ## Paths
+
+### Personal search history
+
+- `GET /search-history` returns **200** with `{"records":[]}` or the saved records ordered by search date descending, then search key.
+
+```json
+{"key":"example-search","time":1795824000000,"radiusMeters":1000,"origin":{"lat":40.7,"lng":-74},"ids":["example-place-id"]}
+```
+
+The backend stores the New York calendar date. For API compatibility, `time` represents that date at midnight UTC in epoch milliseconds. Saved Place IDs are ordered by ID. Radius must be positive and at most 50,000 meters. New searches always include the latitude and longitude used by Nearby Search. A successful empty search uses an empty IDs array.
+
+| Status | JSON error body |
+| --- | --- |
+| 502 | `{"error":"search history unavailable"}` |
+| 500 | `{"error":"unknown error"}` |
 
 ### `GET /health`
 
@@ -148,7 +163,12 @@ Content-Type: application/json
     }
   ],
   "total": 1,
-  "googlePlacesApiCalls": 1
+  "googlePlacesApiCalls": 1,
+  "origin": {"lat": 40.7, "lng": -74},
+  "history": {
+    "status": "saved",
+    "record": {"key":"5bc4094b-1756-493a-b309-3d1a1e8937f3","time":1795824000000,"radiusMeters":500,"origin":{"lat":40.7,"lng":-74},"ids":["ChIJN1t_tDeuEmsRUsoyG83frY4"]}
+  }
 }
 ```
 
@@ -163,7 +183,7 @@ Optional place fields are omitted when Google omitted them. `website` / `website
 }
 ```
 
-The server geocodes the request address, uses the **first** geocode result as the search origin, then runs Nearby Search. Callers do not receive resolved coordinates in the response.
+The server geocodes the request address, uses the **first** geocode result as the search origin, then runs Nearby Search. The response includes that center in `origin`.
 
 **Example — validation error (400)**
 
@@ -236,6 +256,8 @@ See [request body](#request-body) table. TypeScript name in route: `FindPlacesRe
 | `places` | [NearbyPlace](#nearbyplace)[] | yes | Results (may be empty) |
 | `total` | number | yes | `places.length` |
 | `googlePlacesApiCalls` | number | yes | Number of Google Nearby Search calls made for this request |
+| `origin` | object | yes | Root search center as `{lat,lng}` |
+| `history` | object | yes | `{"status":"saved","record":…}` after commit or `{"status":"unavailable"}` on save failure. Both return the places with HTTP 200. |
 
 ### NearbyPlace
 

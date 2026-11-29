@@ -83,7 +83,7 @@ _Avoid:_ duplicating the type lists in the HTTP route or the use case
 
 ### Display origin
 
-The coordinates used to draw and fit the search area in the browser. Coordinate search uses the same coordinates for the display and backend search origins. In address mode, Nominatim resolves the display origin separately from backend geocoding. The map waits for a display origin, while the results list follows the backend response.
+The coordinates used to draw and fit the search area on the map. The backend returns the search origin for both address and coordinate searches and saves that same center with the requested radius.
 
 ### Search area
 

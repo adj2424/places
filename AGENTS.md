@@ -34,9 +34,11 @@ The frontend build includes `tsc -b`. It has no separate `typecheck` script. See
 
 | Concern                              | Location                                                                                                                                                                              |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Search history and SQL migration | `back/src/search-history/`, `back/migrations/` |
 | Health slice                         | `back/src/health/`                                                                                                                                                                         |
 | Places slice                         | `back/src/places/`                                                                                                                                                                         |
 | Shared Google HTTP client (intended) | `back/src/shared/client/`                                                                                                                                                                  |
+| Shared Supabase SDK client | `back/src/shared/db/supabase.ts` |
 | Shared logging                       | `back/src/shared/logging/`                                                                                                                                                                 |
 | Config + `buildApp` wiring           | `back/src/composition/`                                                                                                                                                                    |
 | Process listen entry                 | `back/src/main.ts`                                                                                                                                                                         |
@@ -59,7 +61,7 @@ Dependency rule: `domain` and `service` never import Express or other adapter SD
 
 **Ask first**
 
-- Adding additional outbound ports beyond the approved Google Places Nearby Search and Geocoding adapters, persistence, auth, queues, or deploy tooling.
+- Adding additional outbound ports beyond the approved Google Places Nearby Search, Geocoding and Supabase search-history adapters, additional persistence, auth, queues, or deploy tooling.
 - Exposing the service beyond local use (needs a follow-up auth plan).
 - Creating, expanding, or rewriting tests.
 
@@ -94,14 +96,14 @@ Exemplar references:
 | --- | --- |
 | Search form and request body | `front/src/search/` |
 | Places browser client, types and category catalog | `front/src/places/` |
-| Search-area map and display geocoding | `front/src/map/` |
+| Search-area map | `front/src/map/` |
 | Results list | `front/src/results/` |
-| Cross-panel state and request generations | `front/src/App.tsx` |
+| Cross-panel state, saved search history navigation and request generations | `front/src/App.tsx` |
 | Browser entry | `front/src/main.tsx` |
 | Theme tokens and Tailwind entry | `front/src/index.css` |
 | Existing tests | Colocated under `front/src/<slice>/` |
 
-Add work in the matching feature folder. Keep panel styling in Tailwind utilities on the JSX and cross-panel state in `App.tsx`. Keep the origin marker and radius circle on the map. Send `POST /find-places` through the browser client. Address rows can link to Google Maps by place ID. Do not add result pins, invent place coordinates, or add a Vite proxy.
+Add work in the matching feature folder. Keep panel styling in Tailwind utilities on the JSX and cross-panel state in `App.tsx`. Keep the origin marker and radius circle on the map. Send `POST /find-places` through the browser client. The backend saves each completed search. Restore the combined view with `GET /search-history`. Address rows can link to Google Maps by place ID. Do not add result pins, invent place coordinates, or add a Vite proxy.
 
 Ask before adding any outbound integration, geocoding result rows, changing CORS, adding a Google Maps JS key, changing Places error mapping or Results failure copy, using a ports-and-adapters layout for the frontend, or introducing persistence, auth, deployment, or external access. A request that names error mapping or failure copy authorizes that work.
 
@@ -111,4 +113,4 @@ Run the existing `npm test` and `npm run build` from `front/` after frontend cha
 
 - On conflict: **code + package scripts win** for runtime behavior. Among living docs: **`docs/api.md` wins for HTTP request/response fields and status JSON**; this file's numbered recipe wins for adapter error-mapping when implementing routes; [docs/architecture.md](./docs/architecture.md) wins for layers and outbound adapter roles. Update AGENTS.md / architecture.md when layout or scripts change.
 - Health runs a live Google Places connectivity/auth check on every `GET /health` request (**product** intent); live probe and response JSON are documented in [docs/api.md](./docs/api.md). Feature validation failures must not by themselves make health unhealthy.
-- No DB, auth, queues, Docker/K8s, or runtime LLM layer in this service.
+- Hosted Supabase Postgres is approved for personal search history. Other persistence, auth, queues, Docker/K8s and a runtime LLM layer are outside the service scope.

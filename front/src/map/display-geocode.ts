@@ -3,6 +3,13 @@ export type LatLng = {
   lng: number
 }
 
+export function isLatLng(input: unknown): input is LatLng {
+  if (!input || typeof input !== 'object') return false
+  const { lat, lng } = input as Partial<LatLng>
+  return typeof lat === 'number' && Math.abs(lat) <= 90 &&
+    typeof lng === 'number' && Math.abs(lng) <= 180
+}
+
 export function nominatimToLatLng(input: unknown): LatLng | null {
   if (Array.isArray(input) && input.length >= 2) {
     const lon = Number(input[0])
@@ -23,36 +30,4 @@ export function nominatimToLatLng(input: unknown): LatLng | null {
   }
 
   return null
-}
-
-export async function geocodeAddress(query: string): Promise<LatLng | null> {
-  const trimmed = query.trim()
-  if (trimmed.length === 0) {
-    return null
-  }
-
-  try {
-    const url = new URL('https://nominatim.openstreetmap.org/search')
-    url.searchParams.set('format', 'jsonv2')
-    url.searchParams.set('limit', '1')
-    url.searchParams.set('q', trimmed)
-
-    const response = await fetch(url, {
-      headers: {
-        Accept: 'application/json',
-        'User-Agent': 'places-front/0.1 (local nearby-explorer)',
-      },
-    })
-    if (!response.ok) {
-      return null
-    }
-
-    const payload: unknown = await response.json()
-    if (!Array.isArray(payload) || payload.length === 0) {
-      return null
-    }
-    return nominatimToLatLng(payload[0])
-  } catch {
-    return null
-  }
 }

@@ -1,5 +1,9 @@
 import express, { type Express } from 'express';
 import cors from 'cors';
+import { createSupabaseClient } from '../shared/db/supabase.js';
+import { SupabaseHistoryStore } from '../search-history/adapters/supabase-history.js';
+import { HistoryService } from '../search-history/service/history-service.js';
+import { registerHistoryRoutes } from '../search-history/adapters/history-routes.js';
 import { registerHealthRoutes } from '../health/adapters/health-routes.js';
 import { HealthServiceImpl } from '../health/service/health-service.js';
 import { registerPlacesRoutes } from '../places/adapters/find-places-route.js';
@@ -18,6 +22,7 @@ export function buildApp(config: Config, logger: Logger): Express {
 
   const healthLogger = logger.child({ component: 'health' });
   const placesLogger = logger.child({ component: 'places' });
+  const supabaseLogger = logger.child({ component: 'supabase' });
 
   const googlePlacesHealthCheck = new GooglePlacesHealthAdapter(healthLogger);
   const healthService = new HealthServiceImpl(googlePlacesHealthCheck);
@@ -26,8 +31,12 @@ export function buildApp(config: Config, logger: Logger): Express {
   const geocodingAdapter = new GoogleGeocodingAdapter(config.google, placesLogger);
   const placesService = new PlacesServiceImpl(googlePlacesAdapter, geocodingAdapter);
 
+  const client = createSupabaseClient(config.supabase, supabaseLogger);
+  const history = new HistoryService(client ? new SupabaseHistoryStore(client) : undefined);
+
+  registerHistoryRoutes(app, history, supabaseLogger);
   registerHealthRoutes(app, healthService, healthLogger);
-  registerPlacesRoutes(app, placesService, placesLogger.child({ baseUrl: config.google.placesBaseUrl }));
+  registerPlacesRoutes(app, placesService, history, placesLogger.child({ baseUrl: config.google.placesBaseUrl }));
 
   return app;
 }

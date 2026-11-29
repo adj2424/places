@@ -1,22 +1,16 @@
-import { lazy, Suspense, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { findPlaces } from './places/find-places-client'
 import type { FindPlacesRequest, FindPlacesResponse } from './places/types'
-import { geocodeAddress } from './map/display-geocode'
 import type { LatLng } from './map/display-geocode'
 import { SearchForm } from './search/SearchForm'
 import { PlaceList } from './results/PlaceList'
 import type { PlaceListStatus } from './results/PlaceList'
 import { DEFAULT_RADIUS_METERS } from './search/search-request'
+import { mergeHistory, type SearchRecord } from './search/search-history'
+import { getHistory } from './search/search-history-client'
+import { SavedPlaces } from './results/SavedPlaces'
+
 const SearchAreaMap = lazy(() => import('./map/SearchAreaMap'))
-
-const MAP_MISS_NOTICE =
-  'Could not place this address on the map. Search results are still shown.'
-
-type SearchFlags = {
-  generation: number
-  placesOk: boolean | null
-  nominatimMissed: boolean
-}
 
 function originFromBody(body: FindPlacesRequest): LatLng | null {
   if ('latitude' in body) {
@@ -27,64 +21,56 @@ function originFromBody(body: FindPlacesRequest): LatLng | null {
 
 export default function App() {
   const requestGeneration = useRef(0)
-  const searchFlags = useRef<SearchFlags>({
-    generation: 0,
-    placesOk: null,
-    nominatimMissed: false,
-  })
   const [status, setStatus] = useState<PlaceListStatus>('idle')
   const [results, setResults] = useState<FindPlacesResponse | null>(null)
   const [origin, setOrigin] = useState<LatLng | null>(null)
   const [radiusMeters, setRadiusMeters] = useState(DEFAULT_RADIUS_METERS)
-  const [mapNotice, setMapNotice] = useState<string | null>(null)
 
-  function showMapMissNoticeIfSearchSucceeded(generation: number) {
-    const flags = searchFlags.current
-    if (flags.generation !== generation) {
-      return
-    }
-    if (flags.placesOk === true && flags.nominatimMissed) {
-      setMapNotice(MAP_MISS_NOTICE)
-    }
-  }
+  const [history, setHistory] = useState<SearchRecord[]>([])
+  const [showHistory, setShowHistory] = useState(false)
+  const [visitedHistory, setVisitedHistory] = useState(showHistory)
+  const [hiddenPlaceIds, setHiddenPlaceIds] = useState<string[]>([])
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  const choseView = useRef(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    getHistory(controller.signal).then(records => {
+      if (controller.signal.aborted) return
+      setHistory(previous => mergeHistory(previous, records))
+      setLoadState('ready')
+      if (records.length && !choseView.current) {
+        setShowHistory(true)
+        setVisitedHistory(true)
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) setLoadState('failed')
+    })
+    return () => controller.abort()
+  }, [loadAttempt])
+  const savedAreas = useMemo(() => history.flatMap(record => record.origin
+    ? [{ origin: record.origin, radiusMeters: record.radiusMeters }] : []), [history])
+  const currentAreas = useMemo(() => origin ? [{ origin, radiusMeters }] : [], [origin, radiusMeters])
+  const savedIds = useMemo(() => [...new Set(history.flatMap(record => record.ids))], [history])
 
   async function handleSearch(body: FindPlacesRequest) {
+    choseView.current = true
     const generation = ++requestGeneration.current
-    searchFlags.current = {
-      generation,
-      placesOk: null,
-      nominatimMissed: false,
-    }
     setResults(null)
     setStatus('loading')
     setRadiusMeters(body.radiusMeters)
-    setMapNotice(null)
-
-    const knownOrigin = originFromBody(body)
-    if (knownOrigin) {
-      setOrigin(knownOrigin)
-    } else if ('address' in body) {
-      setOrigin(null)
-      void geocodeAddress(body.address).then((resolved) => {
-        if (generation !== requestGeneration.current) {
-          return
-        }
-        if (resolved) {
-          setOrigin(resolved)
-          return
-        }
-        searchFlags.current.nominatimMissed = true
-        showMapMissNoticeIfSearchSucceeded(generation)
-      })
-    }
+    setOrigin(originFromBody(body))
 
     const result = await findPlaces(body)
+    if (result.ok && result.data.history?.status === 'saved') {
+      const { record } = result.data.history
+      setHistory(previous => mergeHistory(previous, [record]))
+    }
     if (generation !== requestGeneration.current) {
       return
     }
 
     if (!result.ok) {
-      searchFlags.current.placesOk = false
       setStatus(
         result.kind === 'invalid'
           ? 'invalid'
@@ -92,14 +78,12 @@ export default function App() {
             ? 'too-many-types'
             : 'error',
       )
-      setMapNotice(null)
       return
     }
 
-    searchFlags.current.placesOk = true
+    setOrigin(result.data.origin ?? originFromBody(body))
     setResults(result.data)
     setStatus('success')
-    showMapMissNoticeIfSearchSucceeded(generation)
   }
 
   return (
@@ -113,14 +97,30 @@ export default function App() {
         </p>
       </header>
 
-      <SearchForm onSubmitSearch={handleSearch} />
+      <nav aria-label="Explorer views" className="mb-4 flex gap-2">
+        {['Search', 'All searches'].map((label, i) => (
+          <button key={label} type="button" aria-pressed={showHistory === (i === 1)}
+            className="rounded-lg border border-border px-4 py-2 aria-pressed:bg-accent aria-pressed:text-white"
+            onClick={() => {
+              choseView.current = true
+              setShowHistory(i === 1)
+              if (i === 1) setVisitedHistory(true)
+              else if (showHistory) setHiddenPlaceIds(savedIds)
+            }}>{label}</button>
+        ))}
+      </nav>
+      {loadState === 'failed' && <p role="status">Saved history could not be loaded.{' '}
+        <button className="underline" onClick={() => { setLoadState('loading'); setLoadAttempt(n => n + 1) }}>Retry load</button>
+      </p>}
+      {loadState === 'loading' && showHistory && <p role="status">Loading saved searches…</p>}
+      <div hidden={showHistory}><SearchForm onSubmitSearch={handleSearch} /></div>
 
-      {mapNotice ? (
+      {!showHistory && results && results.history?.status !== 'saved' ? (
         <p
           className="mb-4 rounded-lg border border-border bg-surface px-3.5 py-3"
           role="status"
         >
-          {mapNotice}
+          Results found, but this search couldn’t be saved.
         </p>
       ) : null}
 
@@ -132,14 +132,18 @@ export default function App() {
             </div>
           }
         >
-          <SearchAreaMap origin={origin} radiusMeters={radiusMeters} />
+          <div>
+            <SearchAreaMap key={showHistory ? 'history' : 'current'} areas={showHistory ? savedAreas : currentAreas} />
+            {showHistory && savedAreas.length < history.length && <p role="status">Some search areas could not be placed on the map.</p>}
+          </div>
         </Suspense>
-        <PlaceList
+        {visitedHistory && (loadState === 'ready' || history.length > 0) && <div hidden={!showHistory}><SavedPlaces ids={showHistory ? savedIds : hiddenPlaceIds} /></div>}
+        {!showHistory && <PlaceList
           status={status}
           places={results?.places ?? []}
           total={results?.total ?? null}
           googlePlacesApiCalls={results?.googlePlacesApiCalls}
-        />
+        />}
       </div>
     </div>
   )

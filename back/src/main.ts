@@ -17,7 +17,7 @@ async function main(): Promise<void> {
   const app = buildApp(config, logger);
 
   await new Promise<void>((resolve, reject) => {
-    const server = app.listen(config.server.port, () => {
+    const server = app.listen(config.server.port, config.server.host ?? '127.0.0.1', () => {
       logger.info({ port: config.server.port }, 'listening');
       resolve();
     });

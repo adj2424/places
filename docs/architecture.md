@@ -45,6 +45,7 @@ Field-level request/response contract (live adapters): **[api.md](./api.md)**.
 | Method | Path | Role |
 |--------|------|------|
 | `GET` | `/health` | Process reachability plus Google Places connectivity/auth (**product** intent); live JSON and probe behavior are in [api.md](./api.md) |
+| `GET` | `/search-history` | Read committed personal search history |
 | `POST` | `/find-places` | Nearby search from coordinates or a request address (XOR) plus `radiusMeters`; validation at the HTTP edge |
 
 Adapter error-mapping (**400** validation / unmatched geocode, **502** upstream unavailability, **500** unexpected) is applied on `POST /find-places` from domain error types. Health **503** is the probe unhealthy signal; it is distinct from find-places upstream unavailability.
@@ -58,7 +59,7 @@ Adapter error-mapping (**400** validation / unmatched geocode, **502** upstream 
 | Google Geocoding v3 | `back/src/places/adapters/geocoding.ts` | Resolves a request address to the search origin using `GOOGLE_GEOCODING_BASE_URL` |
 | Google Places health ping | `back/src/health/adapters/google-health.ts` | **Intended product:** Place Details GET for `/health` connectivity/auth. **Live today:** `HEAD https://www.google.com` — see [api.md](./api.md) |
 
-Composition wires health and find-places services in `buildApp`.
+Composition wires health, find-places and search history in `buildApp`. The shared Supabase SDK client is created by `back/src/shared/db/supabase.ts` and injected into the history adapter. The history slice in `back/src/search-history/` uses SDK table queries against the `public` schema using the backend service role. The browser reaches history through the local HTTP API. The backend inserts the circle, then inserts all Place IDs in one batch for nonempty searches. These are separate writes. If the second fails, the circle can remain without its places. A persistence failure is reported in the successful search response.
 
 Validation for find-places lives at the HTTP edge (Zod).
 
@@ -89,13 +90,13 @@ front/src/main.tsx          React entry
 front/src/App.tsx           search state, request generation, panel layout
     ├─ front/src/search/    address or coordinates, radius, category selection
     ├─ front/src/places/    POST /find-places client, types, category catalog
-    ├─ front/src/map/       Leaflet search area and Nominatim display geocode
+    ├─ front/src/map/       Leaflet search area and saved circles
     └─ front/src/results/   results, API call count, and failure states
 ```
 
 The search form sends either coordinates or a trimmed address. It accepts a radius from 1 to 50,000 meters and sends category keys from the Places catalog. The browser fetches the API at `VITE_PLACES_BASE_URL` or `http://127.0.0.1:3001`. The backend allows the Vite origin through CORS. See [README.md](../README.md) for setup and [api.md](./api.md) for JSON fields.
 
-A coordinate search uses its coordinates to center the map immediately. In address mode, `App` sends the address to Places for search and runs Nominatim in parallel for the display origin. A Nominatim miss can show a map notice while results still appear. The generation guard ignores stale responses from both requests. The lazy-loaded map fits the origin marker and radius circle to the search area.
+A coordinate search uses its coordinates to center the map immediately. The backend returns the actual search center in either mode. The generation guard lets only the latest response update current results, while each committed record contributes to All searches. The lazy-loaded map fits the origin marker and radius circle to the search area.
 
 The results panel handles idle, loading, successful, invalid-address, too-many-types, and retryable failure states. An empty 200 is a success. It displays `googlePlacesApiCalls` when present and uses the returned place ID for Google Maps links. Place rows have no coordinates.
 
