@@ -35,10 +35,10 @@ Product docs (CONCEPTS **Health** / **Upstream unavailability**, AGENTS adapter 
 - `GET /search-history` returns **200** with `{"records":[]}` or the saved records ordered by search date descending, then search key.
 
 ```json
-{"key":"example-search","time":1795824000000,"radiusMeters":1000,"origin":{"lat":40.7,"lng":-74},"ids":["example-place-id"]}
+{"key":"example-search","time":"2026-11-28","radiusMeters":1000,"origin":{"lat":40.7,"lng":-74},"ids":["example-place-id"]}
 ```
 
-The backend stores the New York calendar date. For API compatibility, `time` represents that date at midnight UTC in epoch milliseconds. Saved Place IDs are ordered by ID. Radius must be positive and at most 50,000 meters. New searches always include the latitude and longitude used by Nearby Search. A successful empty search uses an empty IDs array.
+The backend stores the New York calendar date. `time` is that calendar date formatted as `YYYY-MM-DD`. Saved Place IDs are ordered by ID. Radius must be positive and at most 50,000 meters. New searches always include the latitude and longitude used by Nearby Search. A successful empty search uses an empty IDs array.
 
 | Status | JSON error body |
 | --- | --- |
@@ -167,7 +167,7 @@ Content-Type: application/json
   "origin": {"lat": 40.7, "lng": -74},
   "history": {
     "status": "saved",
-    "record": {"key":"5bc4094b-1756-493a-b309-3d1a1e8937f3","time":1795824000000,"radiusMeters":500,"origin":{"lat":40.7,"lng":-74},"ids":["ChIJN1t_tDeuEmsRUsoyG83frY4"]}
+    "record": {"key":"5bc4094b-1756-493a-b309-3d1a1e8937f3","time":"2026-11-28","radiusMeters":500,"origin":{"lat":40.7,"lng":-74},"ids":["ChIJN1t_tDeuEmsRUsoyG83frY4"]}
   }
 }
 ```

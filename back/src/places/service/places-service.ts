@@ -1,3 +1,6 @@
+import type { Logger } from '../../shared/logging/logger.js';
+import type { SearchRecord } from '../domain/history.js';
+import type { HistoryAdapter } from '../adapters/history.js';
 import type { GooglePlacesAdapter } from '../adapters/google.js';
 import type { GoogleGeocodingAdapter } from '../adapters/geocoding.js';
 import type { GooglePlace, PrimaryType } from '../domain/google-places.js';
@@ -12,10 +15,17 @@ const NEARBY_RESULT_CAP = 20;
 export class PlacesServiceImpl implements PlacesService {
   constructor(
     private readonly googlePlacesAdapter: GooglePlacesAdapter,
-    private readonly googleGeocodingAdapter: GoogleGeocodingAdapter
+    private readonly googleGeocodingAdapter: GoogleGeocodingAdapter,
+    private readonly historyAdapter: HistoryAdapter,
+    private readonly logger: Logger
   ) {}
 
-  async getPlaces(coordinates: Coordinates, radiusMeters: number, primaryTypes: PrimaryType[], signal?: AbortSignal): Promise<PlacesSearchResult> {
+  async getPlaces(
+    coordinates: Coordinates,
+    radiusMeters: number,
+    primaryTypes: PrimaryType[],
+    signal?: AbortSignal
+  ): Promise<PlacesSearchResult> {
     const found = new Map<string, GooglePlace>();
     const root: SearchCell = { east: 0, north: 0, halfSide: radiusMeters };
     const pending = [root];
@@ -27,7 +37,13 @@ export class PlacesServiceImpl implements PlacesService {
       const radius = cell === root ? radiusMeters : Math.max(MIN_SUBDIVISION_RADIUS_METERS, cell.halfSide * Math.SQRT2);
       const started = Date.now();
       googlePlacesApiCalls++;
-      const places = await this.googlePlacesAdapter.getPlaces(center.latitude, center.longitude, radius, primaryTypes, signal);
+      const places = await this.googlePlacesAdapter.getPlaces(
+        center.latitude,
+        center.longitude,
+        radius,
+        primaryTypes,
+        signal
+      );
       for (const place of places) {
         const existing = found.get(place.id);
         if (existing) {
@@ -37,12 +53,16 @@ export class PlacesServiceImpl implements PlacesService {
           continue;
         }
         if (cell !== root) {
-          if (!place.location) throw new GenericError(Date.now() - started);
+          if (!place.location) {
+            this.logger.warn({ radiusMeters: radius }, 'nearby search result missing location during subdivision');
+            throw new GenericError(Date.now() - started);
+          }
           if (!withinRadius(coordinates, place.location, radiusMeters)) continue;
         }
         found.set(place.id, place);
       }
       if (places.length === NEARBY_RESULT_CAP && radius > MIN_SUBDIVISION_RADIUS_METERS) {
+        this.logger.info({ radiusMeters: radius, resultCount: places.length }, 'subdividing capped nearby search');
         pending.push(...subdivide(cell, radiusMeters));
       }
     }
@@ -54,4 +74,17 @@ export class PlacesServiceImpl implements PlacesService {
     const coordinates = await this.googleGeocodingAdapter.geocode(address);
     return coordinates;
   }
+
+  async getSearchHistory(): Promise<SearchRecord[]> {
+    const records = await this.historyAdapter.list();
+    return records.sort((a, b) => b.time.getTime() - a.time.getTime());
+  }
+
+  async saveSearchHistory(record: SearchRecord): Promise<SearchRecord> {
+    return this.historyAdapter.insert({
+      ...record,
+      placeIDs: [...new Set(record.placeIDs)]
+    });
+  }
 }
+

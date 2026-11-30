@@ -1,5 +1,5 @@
 import { isLatLng } from '../map/display-geocode'
-import { isSearchRecord } from '../search/search-history'
+import { parseSearchRecord } from '../search/search-history'
 import { resolveBaseUrl } from './api-base-url'
 import type {
   FindPlacesRequest,
@@ -94,8 +94,9 @@ export async function findPlaces(
     const data: FindPlacesResponse = { places, total }
     if (isLatLng(origin)) data.origin = origin
     if (history && typeof history === 'object' && 'status' in history) {
-      if (history.status === 'saved' && 'record' in history && isSearchRecord(history.record)) {
-        data.history = { status: 'saved', record: history.record }
+      const record = history.status === 'saved' && 'record' in history ? parseSearchRecord(history.record) : undefined
+      if (record) {
+        data.history = { status: 'saved', record }
       } else {
         data.history = { status: 'unavailable' }
       }

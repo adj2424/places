@@ -1,14 +1,14 @@
 import type { Express, Request, Response } from 'express';
+import { mapSearchRecordResponse } from './history-route.js';
 import { randomUUID } from 'node:crypto';
-import type { HistoryService } from '../../history/domain/port.js';
-import { HistoryUnavailable, type NewSearchRecord } from '../../history/domain/history.js';
+import type { SearchRecord } from '../domain/history.js';
 import { performance } from 'node:perf_hooks';
 import { z } from 'zod';
 import type { Logger } from '../../shared/logging/logger.js';
 import { PrimaryTypes, type PrimaryType } from '../domain/google-places.js';
 import type { PlacesSearchResult, PlacesService } from '../domain/port.js';
 import type { Coordinates } from '../domain/coordinates.js';
-import { mapFindPlacesError } from '../domain/errors.js';
+import { mapFindPlacesError, mapSaveSearchHistoryError } from '../domain/errors.js';
 
 type FindPlacesRequest = {
   address?: string;
@@ -81,14 +81,8 @@ function isCoordinatesRequest(data: FindPlacesRequest): boolean {
   return data.latitude !== undefined && data.longitude !== undefined && (data.address?.trim() ?? '').length === 0;
 }
 
-export function registerPlacesRoutes(
-  app: Express,
-  placesService: PlacesService,
-  history: HistoryService,
-  logger: Logger
-): void {
+export function registerPlacesRoutes(app: Express, placesService: PlacesService, logger: Logger): void {
   app.post('/find-places', async (req: Request, res: Response) => {
-    res.set('Cache-Control', 'no-store');
     const started = performance.now();
     const parsedInput = findPlacesRequestSchema.safeParse(req.body);
     if (!parsedInput.success) {
@@ -134,51 +128,54 @@ export function registerPlacesRoutes(
     const cancellation = new AbortController();
     const onClose = () => cancellation.abort();
     res.once('close', onClose);
+    let response: FindPlacesResponse;
     try {
       logger.info(searchContext, 'places search request');
       const result = await placesService.getPlaces(coordinates, radiusMeters, primaryTypes, cancellation.signal);
       if (res.destroyed) return;
-      const response = mapFindPlacesResponse(result);
-      const origin = { lat: coordinates.latitude, lng: coordinates.longitude };
-      const record = {
-        key: randomUUID(),
-        time: Date.now(),
-        origin,
-        radiusMeters,
-        ids: response.places.map(place => place.id)
-      };
-      const outcome = await saveSearchHistory(history, record, logger);
-      if (res.destroyed) return;
-      res.status(200).json({ ...response, origin, history: outcome });
-      logger.info(
-        {
-          ...searchContext,
-          total: response.total,
-          googlePlacesApiCalls: response.googlePlacesApiCalls,
-          durationMs: performance.now() - started
-        },
-        'places search completed'
-      );
+      response = mapFindPlacesResponse(result);
     } catch (error) {
       if (res.destroyed) return;
       logger.error({ error }, 'error finding places');
       const { status, body } = mapFindPlacesError(error);
       res.status(status).json(body);
+      return;
     } finally {
       res.off('close', onClose);
     }
-  });
-}
 
-async function saveSearchHistory(history: HistoryService, record: NewSearchRecord, logger: Logger) {
-  try {
-    return { status: 'saved', record: await history.save(record) } as const;
-  } catch (error) {
-    const diagnostics =
-      error instanceof HistoryUnavailable ? error.diagnostics : { reason: 'Unexpected history save failure' };
-    logger.warn({ searchKey: record.key, ...diagnostics }, 'search history could not be saved');
-    return { status: 'unavailable' } as const;
-  }
+    const record: SearchRecord = {
+      searchKey: randomUUID(),
+      time: new Date(),
+      coordinates,
+      radiusMeters,
+      placeIDs: response.places.map(place => place.id)
+    };
+    let history;
+    try {
+      const saved = await placesService.saveSearchHistory(record);
+      history = {
+        status: 'saved',
+        record: mapSearchRecordResponse(saved)
+      };
+    } catch (error) {
+      const mapped = mapSaveSearchHistoryError(error);
+      logger.warn({ searchKey: record.searchKey, ...mapped.diagnostics }, 'search history could not be saved');
+      history = mapped.history;
+    }
+
+    if (res.destroyed) return;
+    res.status(200).json({ ...response, coordinates, history });
+    logger.info(
+      {
+        ...searchContext,
+        total: response.total,
+        googlePlacesApiCalls: response.googlePlacesApiCalls,
+        durationMs: performance.now() - started
+      },
+      'places search completed'
+    );
+  });
 }
 
 function mapFindPlacesResponse({ places, googlePlacesApiCalls }: PlacesSearchResult): FindPlacesResponse {

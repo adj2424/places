@@ -120,6 +120,12 @@ export class GeocodeResourceExhaustedError extends GoogleGeocodeError {
   }
 }
 
+export class HistoryUnavailable extends Error {
+  constructor(readonly diagnostics: { reason: string; operation?: string; status?: number; code?: string }) {
+    super('Search history unavailable');
+  }
+}
+
 export function mapGoogleHttpStatusToError(error: GooglePlacesApiResponseError, durationMs: number): GooglePlacesError {
   switch (error.error.code) {
     case GOOGLE_ERROR_CODES.INVALID_ARGUMENT:
@@ -161,4 +167,33 @@ export function mapFindPlacesError(error: unknown): MappedFindPlacesError {
   }
 
   return { status: 500, body: { error: 'unknown error' } };
+}
+
+// Log diagnostic codes and known causes. Database error text can contain the submitted row.
+export function mapSupabaseHistoryError(
+  operation: string,
+  status: number,
+  error: { code: string; message: string }
+): HistoryUnavailable {
+  const code = /^(?:[A-Z0-9]{5}|PGRST[0-9X]{3})$/.test(error.code) ? error.code : undefined;
+  let reason = 'Supabase rejected the history operation';
+  if (code === 'PGRST106') reason = 'Expose public in the Supabase Data API settings';
+  else if (status === 401)
+    reason = 'Authentication failed; check SUPABASE_SECRET_KEY and SUPABASE_URL belong to the same project';
+  else if (status === 403 || code === '42501')
+    reason = 'Permission denied; check the backend key and the public table grants in migration 005';
+  else if (code === '42P01' || code === '42703' || code === 'PGRST205' || code === 'PGRST204')
+    reason = 'Missing table or column; check the public schema';
+  else if (code?.startsWith('23')) reason = 'A database constraint rejected the search';
+  else if (status === 0)
+    reason = /timeout|abort/i.test(error.message)
+      ? 'Supabase request timed out'
+      : 'Connection to the Supabase Data API failed';
+  return new HistoryUnavailable({ operation, status, code, reason });
+}
+
+export function mapSaveSearchHistoryError(error: unknown) {
+  const diagnostics =
+    error instanceof HistoryUnavailable ? error.diagnostics : { reason: 'Unexpected history save failure' };
+  return { history: { status: 'unavailable' as const }, diagnostics };
 }

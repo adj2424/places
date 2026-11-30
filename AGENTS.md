@@ -34,9 +34,9 @@ The frontend build includes `tsc -b`. It has no separate `typecheck` script. See
 
 | Concern                              | Location                                                                                                                                                                              |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| History service | `back/src/history/service/history-service.ts` |
-| History store port and Supabase adapter | `back/src/history/domain/port.ts`, `back/src/history/adapters/supabase-history.ts` |
-| Search history and SQL migration | `back/src/history/`, `back/migrations/` |
+| Places search and history service | `back/src/places/service/places-service.ts` |
+| History store port and Supabase adapter | `back/src/places/domain/history-port.ts`, `back/src/places/adapters/supabase-history.ts` |
+| Search history SQL migrations | `back/migrations/` |
 | Health slice                         | `back/src/health/`                                                                                                                                                                         |
 | Places slice                         | `back/src/places/`                                                                                                                                                                         |
 | Shared Google HTTP client (intended) | `back/src/shared/client/`                                                                                                                                                                  |

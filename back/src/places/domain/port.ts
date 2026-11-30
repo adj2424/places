@@ -1,3 +1,4 @@
+import type { SearchRecord } from './history.js';
 import type { Coordinates } from './coordinates.js';
 import type { GooglePlace, PrimaryType } from './google-places.js';
 
@@ -7,6 +8,14 @@ export type PlacesSearchResult = {
 };
 
 export interface PlacesService {
-  getPlaces(coordinates: Coordinates, radiusMeters: number, primaryTypes: PrimaryType[], signal?: AbortSignal): Promise<PlacesSearchResult>;
+  getSearchHistory(): Promise<SearchRecord[]>;
+  saveSearchHistory(record: SearchRecord): Promise<SearchRecord>;
+  getPlaces(
+    coordinates: Coordinates,
+    radiusMeters: number,
+    primaryTypes: PrimaryType[],
+    signal?: AbortSignal
+  ): Promise<PlacesSearchResult>;
   getCoordinatesByAddress(address: string): Promise<Coordinates>;
 }
+

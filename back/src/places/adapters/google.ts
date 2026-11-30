@@ -52,7 +52,7 @@ export class GooglePlacesAdapter {
       method: 'POST'
     });
 
-    requestLogger.debug({ latitude, longitude, radiusMeters, primaryTypes }, 'google search request');
+    requestLogger.info({ latitude, longitude, radiusMeters, primaryTypes }, 'google search request');
     let response: Response;
     try {
       response = await fetch(url, {
@@ -96,7 +96,7 @@ export class GooglePlacesAdapter {
     }
 
     const places = parsed.data.places ?? [];
-    requestLogger.debug({ radiusMeters, resultCount: places.length }, 'google search request successful');
+    requestLogger.info({ radiusMeters, resultCount: places.length }, 'google search request successful');
     return places;
   }
 }
