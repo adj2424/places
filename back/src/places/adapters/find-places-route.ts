@@ -1,7 +1,7 @@
 import type { Express, Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
-import { HistoryUnavailable, type HistoryService } from '../../search-history/service/history-service.js';
-import type { NewSearchRecord } from '../../search-history/domain/history.js';
+import type { HistoryService } from '../../history/domain/port.js';
+import { HistoryUnavailable, type NewSearchRecord } from '../../history/domain/history.js';
 import { performance } from 'node:perf_hooks';
 import { z } from 'zod';
 import type { Logger } from '../../shared/logging/logger.js';
@@ -81,7 +81,12 @@ function isCoordinatesRequest(data: FindPlacesRequest): boolean {
   return data.latitude !== undefined && data.longitude !== undefined && (data.address?.trim() ?? '').length === 0;
 }
 
-export function registerPlacesRoutes(app: Express, placesService: PlacesService, history: HistoryService, logger: Logger): void {
+export function registerPlacesRoutes(
+  app: Express,
+  placesService: PlacesService,
+  history: HistoryService,
+  logger: Logger
+): void {
   app.post('/find-places', async (req: Request, res: Response) => {
     res.set('Cache-Control', 'no-store');
     const started = performance.now();
@@ -131,9 +136,7 @@ export function registerPlacesRoutes(app: Express, placesService: PlacesService,
     res.once('close', onClose);
     try {
       logger.info(searchContext, 'places search request');
-      const result = await placesService.getPlaces(
-        coordinates, radiusMeters, primaryTypes, cancellation.signal
-      );
+      const result = await placesService.getPlaces(coordinates, radiusMeters, primaryTypes, cancellation.signal);
       if (res.destroyed) return;
       const response = mapFindPlacesResponse(result);
       const origin = { lat: coordinates.latitude, lng: coordinates.longitude };
@@ -171,7 +174,8 @@ async function saveSearchHistory(history: HistoryService, record: NewSearchRecor
   try {
     return { status: 'saved', record: await history.save(record) } as const;
   } catch (error) {
-    const diagnostics = error instanceof HistoryUnavailable ? error.diagnostics : { reason: 'Unexpected history save failure' };
+    const diagnostics =
+      error instanceof HistoryUnavailable ? error.diagnostics : { reason: 'Unexpected history save failure' };
     logger.warn({ searchKey: record.key, ...diagnostics }, 'search history could not be saved');
     return { status: 'unavailable' } as const;
   }
@@ -188,3 +192,4 @@ function mapFindPlacesResponse({ places, googlePlacesApiCalls }: PlacesSearchRes
   }));
   return { places: ret, total: places.length, googlePlacesApiCalls };
 }
+

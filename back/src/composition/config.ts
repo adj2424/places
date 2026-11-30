@@ -11,7 +11,7 @@ export type Config = {
     level: LogLevel;
   };
   google: GoogleConfig;
-  supabase?: SupabaseConfig;
+  supabase: SupabaseConfig;
 };
 
 export type GoogleConfig = {
@@ -31,7 +31,10 @@ const configSchema = z.object({
     port: z.coerce.number().int().positive(),
     corsOrigin: z.string().min(1)
   }),
-  supabase: z.object({ url: z.string().min(1), secretKey: z.string().min(1) }),
+  supabase: z.object({
+    url: z.string().trim().url(),
+    secretKey: z.string().trim().min(1)
+  }),
   log: z.object({
     level: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
   }),
@@ -42,7 +45,7 @@ const configSchema = z.object({
   })
 });
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
   try {
     return configSchema.parse({
       server: {

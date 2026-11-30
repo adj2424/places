@@ -1,6 +1,7 @@
 import type { Express } from 'express';
 import type { Logger } from '../../shared/logging/logger.js';
-import { HistoryService, HistoryUnavailable } from '../service/history-service.js';
+import { HistoryUnavailable } from '../domain/history.js';
+import type { HistoryService } from '../domain/port.js';
 
 export function registerHistoryRoutes(app: Express, history: HistoryService, logger: Logger): void {
   app.get('/search-history', async (_req, res) => {

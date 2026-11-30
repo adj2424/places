@@ -1,18 +1,23 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { SupabaseConfig } from '../../composition/config.js';
-import type { Logger } from '../logging/logger.js';
 
-export function createSupabaseClient(config: SupabaseConfig | undefined, logger: Logger): SupabaseClient | undefined {
-  if (!config?.url || !config.secretKey) {
-    logger.warn({ hasProjectUrl: Boolean(config?.url), hasSecretKey: Boolean(config?.secretKey) }, 'missing Supabase client configuration');
-    return undefined;
-  }
-  try {
-    return createClient(config.url, config.secretKey, {
+type Tables = Pick<SupabaseClient, 'from'>;
+type Table = ReturnType<Tables['from']>;
+
+export class SupabaseDb {
+  private readonly tables: Tables;
+
+  constructor(config: SupabaseConfig) {
+    this.tables = createClient(config.url, config.secretKey, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
-    });
-  } catch {
-    logger.warn('Supabase client setup failed; check the project HTTPS URL and backend key');
-    return undefined;
+    }).schema('public');
+  }
+
+  reader(table: string): Pick<Table, 'select'> {
+    return this.tables.from(table);
+  }
+
+  writer(table: string): Pick<Table, 'insert' | 'upsert' | 'update' | 'delete'> {
+    return this.tables.from(table);
   }
 }

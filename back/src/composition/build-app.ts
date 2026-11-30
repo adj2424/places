@@ -1,9 +1,9 @@
 import express, { type Express } from 'express';
 import cors from 'cors';
-import { createSupabaseClient } from '../shared/db/supabase.js';
-import { SupabaseHistoryStore } from '../search-history/adapters/supabase-history.js';
-import { HistoryService } from '../search-history/service/history-service.js';
-import { registerHistoryRoutes } from '../search-history/adapters/history-routes.js';
+import { SupabaseDb } from '../shared/db/supabase.js';
+import { SupabaseHistoryStore } from '../history/adapters/supabase-history.js';
+import { HistoryServiceImpl } from '../history/service/history-service.js';
+import { registerHistoryRoutes } from '../history/adapters/history-route.js';
 import { registerHealthRoutes } from '../health/adapters/health-routes.js';
 import { HealthServiceImpl } from '../health/service/health-service.js';
 import { registerPlacesRoutes } from '../places/adapters/find-places-route.js';
@@ -31,12 +31,19 @@ export function buildApp(config: Config, logger: Logger): Express {
   const geocodingAdapter = new GoogleGeocodingAdapter(config.google, placesLogger);
   const placesService = new PlacesServiceImpl(googlePlacesAdapter, geocodingAdapter);
 
-  const client = createSupabaseClient(config.supabase, supabaseLogger);
-  const history = new HistoryService(client ? new SupabaseHistoryStore(client) : undefined);
+  const db = new SupabaseDb(config.supabase);
+  const historyStore = new SupabaseHistoryStore(db);
+  const historyService = new HistoryServiceImpl(historyStore);
 
-  registerHistoryRoutes(app, history, supabaseLogger);
+  registerHistoryRoutes(app, historyService, supabaseLogger);
   registerHealthRoutes(app, healthService, healthLogger);
-  registerPlacesRoutes(app, placesService, history, placesLogger.child({ baseUrl: config.google.placesBaseUrl }));
+  registerPlacesRoutes(
+    app,
+    placesService,
+    historyService,
+    placesLogger.child({ baseUrl: config.google.placesBaseUrl })
+  );
 
   return app;
 }
+

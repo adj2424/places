@@ -34,11 +34,13 @@ The frontend build includes `tsc -b`. It has no separate `typecheck` script. See
 
 | Concern                              | Location                                                                                                                                                                              |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Search history and SQL migration | `back/src/search-history/`, `back/migrations/` |
+| History service | `back/src/history/service/history-service.ts` |
+| History store port and Supabase adapter | `back/src/history/domain/port.ts`, `back/src/history/adapters/supabase-history.ts` |
+| Search history and SQL migration | `back/src/history/`, `back/migrations/` |
 | Health slice                         | `back/src/health/`                                                                                                                                                                         |
 | Places slice                         | `back/src/places/`                                                                                                                                                                         |
 | Shared Google HTTP client (intended) | `back/src/shared/client/`                                                                                                                                                                  |
-| Shared Supabase SDK client | `back/src/shared/db/supabase.ts` |
+| Shared database adapter, reader and writer | `back/src/shared/db/supabase.ts` |
 | Shared logging                       | `back/src/shared/logging/`                                                                                                                                                                 |
 | Config + `buildApp` wiring           | `back/src/composition/`                                                                                                                                                                    |
 | Process listen entry                 | `back/src/main.ts`                                                                                                                                                                         |
