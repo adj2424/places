@@ -4,7 +4,6 @@ import type { LogLevel } from '../shared/logging/logger.js';
 export type Config = {
   server: {
     port: number;
-    host?: string;
     corsOrigin: string;
   };
   log: {
@@ -27,12 +26,11 @@ export type SupabaseConfig = {
 
 const configSchema = z.object({
   server: z.object({
-    host: z.enum(['127.0.0.1', '::1']),
     port: z.coerce.number().int().positive(),
     corsOrigin: z.string().min(1)
   }),
   supabase: z.object({
-    url: z.string().trim().url(),
+    url: z.string().trim().min(1),
     secretKey: z.string().trim().min(1)
   }),
   log: z.object({
@@ -45,11 +43,10 @@ const configSchema = z.object({
   })
 });
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   try {
     return configSchema.parse({
       server: {
-        host: env.HOST ?? '127.0.0.1',
         port: Number(env.PORT ?? 3001),
         corsOrigin: env.CORS_ORIGIN ?? 'http://localhost:3000'
       },
