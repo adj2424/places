@@ -36,7 +36,7 @@ In `back/src/search-history/adapters/history-routes.ts`, remove the PUT route, i
 
 Update `front/src/places/types.ts`, `front/src/places/find-places-client.ts` and `front/src/App.tsx` to consume the new response. Use the returned origin for the completed search circle. Render successful results even when saving failed. Merge confirmed records by key into the combined view, including confirmations for searches superseded on screen. Only the latest request may change the current results, map or warning. Merge delayed GET responses without losing newer saves.
 
-Keep history types and pure merge logic in `front/src/search/search-history.ts` and the GET client in `front/src/search/search-history-client.ts`. Remove client-generated search records, device access, import actions, write retries, and the second write for a late display center. Remove the independent display lookup from this flow wherever the server origin supplies the same information. Preserve history loading, read retry, tab selection and Places UI Kit cards.
+Keep history types and pure merge logic in `front/src/search/search-history.ts` and the GET client in `front/src/search/search-history-client.ts`. Remove client-generated search records, device access, import actions, write retries, and the second write for a late display center. Remove the independent display lookup from this flow wherever the server origin supplies the same information. Preserve history loading, read retry, and tab selection.
 
 ### U4. Align documentation and verify
 

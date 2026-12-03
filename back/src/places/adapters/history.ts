@@ -1,6 +1,7 @@
 import type { SupabaseDb } from '../../shared/db/supabase.js';
 import type { Logger } from '../../shared/logging/logger.js';
 import { mapSupabaseHistoryError } from '../domain/errors.js';
+import type { GooglePlace } from '../domain/google-places.js';
 import type { SearchRecord } from '../domain/history.js';
 
 const searchDay = new Intl.DateTimeFormat('en-CA', {
@@ -10,6 +11,54 @@ const searchDay = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit'
 });
 
+type SearchPlaceRow = {
+  search_key: string;
+  place_id: string;
+  formatted_address: string | null;
+  national_phone_number: string | null;
+  display_name: string | null;
+  language_code: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  types: string[] | null;
+  primary_type: string | null;
+  website_uri: string | null;
+};
+
+function toGooglePlace(row: Omit<SearchPlaceRow, 'search_key'>): GooglePlace {
+  const displayName =
+    row.display_name == null ? undefined : { text: row.display_name, languageCode: row.language_code ?? undefined };
+  const location =
+    row.latitude == null || row.longitude == null ? undefined : { latitude: row.latitude, longitude: row.longitude };
+
+  return {
+    id: row.place_id,
+    formattedAddress: row.formatted_address ?? undefined,
+    nationalPhoneNumber: row.national_phone_number ?? undefined,
+    displayName,
+    location,
+    types: row.types ?? undefined,
+    primaryType: row.primary_type ?? undefined,
+    websiteUri: row.website_uri ?? undefined
+  };
+}
+
+function toSearchPlaceRow(place: GooglePlace, searchKey: string): SearchPlaceRow {
+  return {
+    search_key: searchKey,
+    place_id: place.id,
+    formatted_address: place.formattedAddress ?? null,
+    national_phone_number: place.nationalPhoneNumber ?? null,
+    display_name: place.displayName?.text ?? null,
+    language_code: place.displayName?.languageCode ?? null,
+    latitude: place.location?.latitude ?? null,
+    longitude: place.location?.longitude ?? null,
+    types: place.types ?? null,
+    primary_type: place.primaryType ?? null,
+    website_uri: place.websiteUri ?? null
+  };
+}
+
 export class HistoryAdapter {
   constructor(
     private readonly db: SupabaseDb,
@@ -18,55 +67,30 @@ export class HistoryAdapter {
 
   async list(): Promise<SearchRecord[]> {
     const started = performance.now();
-    const records: SearchRecord[] = [];
-    let afterKey: string | undefined;
+    const { data, status, error } = await this.db
+      .reader('search_area')
+      .select(
+        `
+        search_key,date,radius_meters,latitude,longitude,
+        search_places(
+          place_id,formatted_address,national_phone_number,display_name,language_code,
+          latitude,longitude,types,primary_type,website_uri
+        )
+      `
+      )
+      .order('date', { ascending: false })
+      .order('search_key')
+      .order('place_id', { referencedTable: 'search_places' })
+      .abortSignal(AbortSignal.timeout(16000));
+    if (error) throw mapSupabaseHistoryError('read search_area', status, error);
 
-    // Page by primary key so the Data API row limit cannot truncate history.
-    while (true) {
-      const query = this.db
-        .reader('search_area')
-        .select('search_key,date,radius_meters,latitude,longitude')
-        .order('search_key')
-        .limit(100);
-      if (afterKey !== undefined) query.gt('search_key', afterKey);
-      const { data, status, error } = await query.abortSignal(AbortSignal.timeout(16000));
-      if (error) throw mapSupabaseHistoryError('read search_area', status, error);
-      if (!data.length) break;
-
-      // Read children separately so a dense search can exceed the Data API row limit.
-      const idsByKey = new Map<string, string[]>();
-      const keys = data.map(row => row.search_key);
-      let offset = 0;
-      while (true) {
-        const page = await this.db
-          .reader('search_places')
-          .select('search_key,place_id', { count: 'exact' })
-          .in('search_key', keys)
-          .order('search_key')
-          .order('place_id')
-          .range(offset, offset + 999)
-          .abortSignal(AbortSignal.timeout(16000));
-        if (page.error) throw mapSupabaseHistoryError('read search_places', page.status, page.error);
-        for (const place of page.data) {
-          const ids = idsByKey.get(place.search_key);
-          if (ids) ids.push(place.place_id);
-          else idsByKey.set(place.search_key, [place.place_id]);
-        }
-        offset += page.data.length;
-        if (!page.data.length || (page.count !== null && offset >= page.count)) break;
-      }
-      for (const row of data) {
-        const ids = idsByKey.get(row.search_key) ?? [];
-        records.push({
-          searchKey: row.search_key,
-          time: new Date(row.date + 'T00:00:00Z'),
-          radiusMeters: row.radius_meters,
-          coordinates: { latitude: row.latitude, longitude: row.longitude },
-          placeIDs: ids
-        });
-      }
-      afterKey = data[data.length - 1]!.search_key;
-    }
+    const records: SearchRecord[] = data.map(row => ({
+      searchKey: row.search_key,
+      time: new Date(row.date + 'T00:00:00Z'),
+      radiusMeters: row.radius_meters,
+      coordinates: { latitude: row.latitude, longitude: row.longitude },
+      places: row.search_places.map(toGooglePlace)
+    }));
     this.logger.info({ recordCount: records.length, durationMs: performance.now() - started }, 'search history loaded');
     return records;
   }
@@ -86,15 +110,15 @@ export class HistoryAdapter {
       .abortSignal(AbortSignal.timeout(16000));
     if (area.error) throw mapSupabaseHistoryError('insert search_area', area.status, area.error);
 
-    if (record.placeIDs.length) {
+    if (record.places.length) {
       const places = await this.db
         .writer('search_places')
-        .insert(record.placeIDs.map(place_id => ({ search_key: record.searchKey, place_id })))
+        .insert(record.places.map(place => toSearchPlaceRow(place, record.searchKey)))
         .abortSignal(AbortSignal.timeout(16000));
       if (places.error) throw mapSupabaseHistoryError('insert search_places', places.status, places.error);
     }
     this.logger.info(
-      { searchKey: record.searchKey, placeCount: record.placeIDs.length, durationMs: performance.now() - started },
+      { searchKey: record.searchKey, placeCount: record.places.length, durationMs: performance.now() - started },
       'search history saved'
     );
     return { ...record, time: new Date(date + 'T00:00:00Z') };

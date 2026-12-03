@@ -35,7 +35,7 @@ Search history currently belongs to a single browser profile and site address. C
 
 - R1. Save every successful search accepted by the app in Supabase, including a search with zero places. Preserve its timestamp, radius, display center when available, and the Google Place IDs it returned.
 - R2. Use the existing local backend for access to the single personal history. Keep database credentials on the backend.
-- R3. Restore All searches from Supabase on reopen. Show distinct saved circles and one entry per unique Place ID. Keep places with a missing display center in the combined list. Restore history with zero Nearby Search requests and use the existing Places UI Kit for current names and addresses.
+- R3. Restore All searches from Supabase on reopen. Show distinct saved circles and one entry per unique Place ID. Keep places with a missing display center in the combined list. Restore history with zero Nearby Search requests.
 
 **Moving browser history**
 
@@ -52,7 +52,7 @@ Search history currently belongs to a single browser profile and site address. C
 
 ### Scope Boundaries
 
-This change covers search history for one person using the existing local app and a hosted database. Account management, sharing, public access, and deployment changes are outside this scope. Current Google business details continue to load through the Places UI Kit.
+This change covers search history for one person using the existing local app and a hosted database. Account management, sharing, public access, and deployment changes are outside this scope.
 
 ### Sources
 
@@ -64,7 +64,7 @@ This change covers search history for one person using the existing local app an
 
 ## Planning Contract
 
-**Product Contract unchanged.** This plan builds on the Combined Search History frontend present in the working tree. The combined view, marker behavior, and Places UI Kit provide the baseline for implementation.
+**Product Contract unchanged.** This plan builds on the Combined Search History frontend present in the working tree. The combined view and marker behavior provide the baseline for implementation.
 
 ### Key Technical Decisions
 
@@ -102,7 +102,7 @@ stateDiagram-v2
 ### Assumptions and Live Prerequisites
 
 - Each browser origin holding older records must visit the updated app at that same address. The migration can read records accessible to that origin and profile. If an older profile used a different loopback hostname or port, configure the backend for that exact frontend origin and restart it for the transfer.
-- A Supabase project owner supplies the session pooler connection settings and applies the migration before the live database smoke check. Document how to configure the appropriate CA for certificate and hostname verification. A Google browser key is needed only to verify live Places UI Kit cards. [Supabase TLS setup](https://supabase.com/docs/guides/platform/ssl-enforcement)
+- A Supabase project owner supplies the session pooler connection settings and applies the migration before the live database smoke check. Document how to configure the appropriate CA for certificate and hostname verification. [Supabase TLS setup](https://supabase.com/docs/guides/platform/ssl-enforcement)
 - Implement the units in order in the current working tree. Keep work uncommitted by default.
 
 ---

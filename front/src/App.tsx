@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { findPlaces } from './places/find-places-client'
-import type { FindPlacesRequest, FindPlacesResponse } from './places/types'
+import type { FindPlacesRequest, FindPlacesResponse, NearbyPlace } from './places/types'
 import type { LatLng } from './map/display-geocode'
 import { SearchForm } from './search/SearchForm'
 import { PlaceList } from './results/PlaceList'
@@ -8,7 +8,6 @@ import type { PlaceListStatus } from './results/PlaceList'
 import { DEFAULT_RADIUS_METERS } from './search/search-request'
 import { mergeHistory, type SearchRecord } from './search/search-history'
 import { getHistory } from './search/search-history-client'
-import { SavedPlaces } from './results/SavedPlaces'
 
 const SearchAreaMap = lazy(() => import('./map/SearchAreaMap'))
 
@@ -28,8 +27,6 @@ export default function App() {
 
   const [history, setHistory] = useState<SearchRecord[]>([])
   const [showHistory, setShowHistory] = useState(false)
-  const [visitedHistory, setVisitedHistory] = useState(showHistory)
-  const [hiddenPlaceIds, setHiddenPlaceIds] = useState<string[]>([])
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [loadAttempt, setLoadAttempt] = useState(0)
   const choseView = useRef(false)
@@ -41,7 +38,6 @@ export default function App() {
       setLoadState('ready')
       if (records.length && !choseView.current) {
         setShowHistory(true)
-        setVisitedHistory(true)
       }
     }).catch(() => {
       if (!controller.signal.aborted) setLoadState('failed')
@@ -51,7 +47,16 @@ export default function App() {
   const savedAreas = useMemo(() => history.flatMap(record => record.origin
     ? [{ origin: record.origin, radiusMeters: record.radiusMeters }] : []), [history])
   const currentAreas = useMemo(() => origin ? [{ origin, radiusMeters }] : [], [origin, radiusMeters])
-  const savedIds = useMemo(() => [...new Set(history.flatMap(record => record.ids))], [history])
+  const savedPlaces = useMemo(() => {
+    const byId = new Map<string, NearbyPlace>()
+    for (const record of history) {
+      for (const place of record.places) {
+        // Keep the newest saved values and fill missing details from older searches.
+        byId.set(place.id, { ...place, ...byId.get(place.id) })
+      }
+    }
+    return [...byId.values()]
+  }, [history])
 
   async function handleSearch(body: FindPlacesRequest) {
     choseView.current = true
@@ -104,8 +109,6 @@ export default function App() {
             onClick={() => {
               choseView.current = true
               setShowHistory(i === 1)
-              if (i === 1) setVisitedHistory(true)
-              else if (showHistory) setHiddenPlaceIds(savedIds)
             }}>{label}</button>
         ))}
       </nav>
@@ -137,7 +140,9 @@ export default function App() {
             {showHistory && savedAreas.length < history.length && <p role="status">Some search areas could not be placed on the map.</p>}
           </div>
         </Suspense>
-        {visitedHistory && (loadState === 'ready' || history.length > 0) && <div hidden={!showHistory}><SavedPlaces ids={showHistory ? savedIds : hiddenPlaceIds} /></div>}
+        {showHistory && (loadState === 'ready' || history.length > 0) && (
+          <PlaceList status="success" places={savedPlaces} total={savedPlaces.length} />
+        )}
         {!showHistory && <PlaceList
           status={status}
           places={results?.places ?? []}

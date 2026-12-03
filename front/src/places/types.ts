@@ -10,6 +10,15 @@ export type NearbyPlace = {
   primaryType?: string
 }
 
+export function isNearbyPlace(value: unknown): value is NearbyPlace {
+  if (!value || typeof value !== 'object') return false
+  const place = value as Record<string, unknown>
+  return typeof place.id === 'string' && place.id.length > 0 &&
+    [place.name, place.address, place.phone, place.primaryType].every(field =>
+      field === undefined || typeof field === 'string') &&
+    (place.types === undefined || (Array.isArray(place.types) && place.types.every(type => typeof type === 'string')))
+}
+
 export type FindPlacesResponse = {
   places: NearbyPlace[]
   total: number

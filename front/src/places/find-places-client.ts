@@ -1,3 +1,4 @@
+import { isNearbyPlace } from './types'
 import { isLatLng } from '../map/display-geocode'
 import { parseSearchRecord } from '../search/search-history'
 import { resolveBaseUrl } from './api-base-url'
@@ -5,17 +6,9 @@ import type {
   FindPlacesRequest,
   FindPlacesResult,
   FindPlacesResponse,
-  NearbyPlace,
 } from './types'
 
 const TOO_MANY_TYPES_ERROR = 'google too many types included in primary types'
-
-function isNearbyPlace(value: unknown): value is NearbyPlace {
-  if (typeof value !== 'object' || value === null) {
-    return false
-  }
-  return typeof (value as { id?: unknown }).id === 'string'
-}
 
 function isAddressRequest(body: FindPlacesRequest): boolean {
   return 'address' in body
@@ -77,7 +70,8 @@ export async function findPlaces(
       return { ok: false, kind: 'retryable' }
     }
 
-    const { places, total, googlePlacesApiCalls, origin, history } = payload as {
+    const { places, total, googlePlacesApiCalls, coordinates, origin, history } = payload as {
+      coordinates?: { latitude?: unknown; longitude?: unknown } | null
       origin?: unknown
       history?: unknown
       places?: unknown
@@ -92,7 +86,9 @@ export async function findPlaces(
     }
 
     const data: FindPlacesResponse = { places, total }
-    if (isLatLng(origin)) data.origin = origin
+    const center = { lat: coordinates?.latitude, lng: coordinates?.longitude }
+    if (isLatLng(center)) data.origin = center
+    else if (isLatLng(origin)) data.origin = origin
     if (history && typeof history === 'object' && 'status' in history) {
       const record = history.status === 'saved' && 'record' in history ? parseSearchRecord(history.record) : undefined
       if (record) {

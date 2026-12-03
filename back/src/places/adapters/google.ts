@@ -19,7 +19,7 @@ const googlePlaceSchema = z.object({
   location: z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) }).optional(),
   types: z.array(z.string()).optional(),
   primaryType: z.string().optional(),
-  displayName: z.object({ text: z.string(), languageCode: z.string() }).optional(),
+  displayName: z.object({ text: z.string(), languageCode: z.string().optional() }).optional(),
   formattedAddress: z.string().optional(),
   nationalPhoneNumber: z.string().optional(),
   websiteUri: z.string().optional()

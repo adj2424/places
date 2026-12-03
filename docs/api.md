@@ -35,10 +35,10 @@ Product docs (CONCEPTS **Health** / **Upstream unavailability**, AGENTS adapter 
 - `GET /search-history` returns **200** with `{"records":[]}` or the saved records ordered by search date descending, then search key.
 
 ```json
-{"key":"example-search","time":"2026-11-28","radiusMeters":1000,"origin":{"lat":40.7,"lng":-74},"ids":["example-place-id"]}
+{"key":"example-search","time":"2026-11-28","radiusMeters":1000,"origin":{"lat":40.7,"lng":-74},"ids":["example-place-id"],"places":[{"id":"example-place-id","name":"Example Cafe"}]}
 ```
 
-The backend stores the New York calendar date. `time` is that calendar date formatted as `YYYY-MM-DD`. Saved Place IDs are ordered by ID. Radius must be positive and at most 50,000 meters. New searches always include the latitude and longitude used by Nearby Search. A successful empty search uses an empty IDs array.
+Each record includes `places` in the same format as live search results. Older rows may contain only an `id`. The backend stores the New York calendar date. `time` is that calendar date formatted as `YYYY-MM-DD`. Saved Place IDs are ordered by ID. Radius must be positive and at most 50,000 meters. New searches always include the latitude and longitude used by Nearby Search. A successful empty search uses an empty IDs array.
 
 | Status | JSON error body |
 | --- | --- |
@@ -164,10 +164,10 @@ Content-Type: application/json
   ],
   "total": 1,
   "googlePlacesApiCalls": 1,
-  "origin": {"lat": 40.7, "lng": -74},
+  "coordinates": {"latitude": 40.7, "longitude": -74},
   "history": {
     "status": "saved",
-    "record": {"key":"5bc4094b-1756-493a-b309-3d1a1e8937f3","time":"2026-11-28","radiusMeters":500,"origin":{"lat":40.7,"lng":-74},"ids":["ChIJN1t_tDeuEmsRUsoyG83frY4"]}
+    "record": {"key":"5bc4094b-1756-493a-b309-3d1a1e8937f3","time":"2026-11-28","radiusMeters":500,"origin":{"lat":40.7,"lng":-74},"ids":["ChIJN1t_tDeuEmsRUsoyG83frY4"],"places":[{"id":"ChIJN1t_tDeuEmsRUsoyG83frY4","name":"Example Cafe","address":"123 Main St, New York, NY","phone":"+1 212-555-0100","types":["cafe","food","point_of_interest"],"primaryType":"cafe"}]}
   }
 }
 ```
@@ -183,7 +183,7 @@ Optional place fields are omitted when Google omitted them. `website` / `website
 }
 ```
 
-The server geocodes the request address, uses the **first** geocode result as the search origin, then runs Nearby Search. The response includes that center in `origin`.
+The server geocodes the request address, uses the **first** geocode result as the search origin, then runs Nearby Search. The response includes that center in `coordinates`.
 
 **Example — validation error (400)**
 
@@ -207,7 +207,7 @@ Issue objects follow [Zod's `ZodIssue`](https://zod.dev) shape (`code`, `path`, 
 - **`googlePlacesApiCalls`** counts the initial Nearby Search call and any subdivision calls made for this request. The count covers Nearby Search only.
 - **`primaryTypes` omitted:** Passed to the service as `[]` (empty `includedPrimaryTypes` on the Google request).
 - **Website filter** returns only places whose Google listing has a missing or blank website. The filter applies after search and deduplication.
-- **Search coverage:** A Google response with 20 places triggers searches of smaller overlapping circles, down to a 50-meter radius. Smaller original requests run once at their requested radius. Results from all calls are combined by Google place ID within the original circle. A dense search can take many requests.
+- **Search coverage.** Each request starts with one Nearby Search call. When a circle returns 20 places and its radius exceeds 50 meters, the backend queues smaller overlapping circles and searches them breadth-first. Each request makes at most 20 Nearby Search calls, including the initial call. The response includes places found within the original circle, deduplicated by place ID. Dense areas may have additional places beyond the call or subdivision limits.
 - **Completeness:** A circle that still returns 20 places at the minimum radius may contain additional matches. The response contains the places discovered, with no client paging parameter or completeness indicator. If any call fails, the endpoint returns its usual mapped error for the entire search.
 
 **Example — unmatched address (400)**
@@ -256,7 +256,7 @@ See [request body](#request-body) table. TypeScript name in route: `FindPlacesRe
 | `places` | [NearbyPlace](#nearbyplace)[] | yes | Results (may be empty) |
 | `total` | number | yes | `places.length` |
 | `googlePlacesApiCalls` | number | yes | Number of Google Nearby Search calls made for this request |
-| `origin` | object | yes | Root search center as `{lat,lng}` |
+| `coordinates` | object | yes | Root search center as `{latitude,longitude}` |
 | `history` | object | yes | `{"status":"saved","record":…}` after commit or `{"status":"unavailable"}` on save failure. Both return the places with HTTP 200. |
 
 ### NearbyPlace

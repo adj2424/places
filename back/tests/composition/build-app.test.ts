@@ -8,6 +8,7 @@ function testConfig(overrides: Partial<Config> = {}): Config {
   return {
     server: { port: 0, corsOrigin: 'http://localhost:3000' },
     log: { level: 'silent' },
+    supabase: { url: 'http://127.0.0.1:54321', secretKey: 'test-key' },
     google: {
       apiKey: 'test-key',
       placesBaseUrl: 'https://places.googleapis.com/v1',

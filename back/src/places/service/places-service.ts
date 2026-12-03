@@ -11,6 +11,7 @@ import { GenericError } from '../domain/errors.js';
 
 const MIN_SUBDIVISION_RADIUS_METERS = 50;
 const NEARBY_RESULT_CAP = 20;
+const MAX_NEARBY_SEARCH_CALLS = 20;
 
 export class PlacesServiceImpl implements PlacesService {
   constructor(
@@ -30,9 +31,9 @@ export class PlacesServiceImpl implements PlacesService {
     const root: SearchCell = { east: 0, north: 0, halfSide: radiusMeters };
     const pending = [root];
     let googlePlacesApiCalls = 0;
-    while (pending.length > 0) {
+    while (pending.length > 0 && googlePlacesApiCalls < MAX_NEARBY_SEARCH_CALLS) {
       signal?.throwIfAborted();
-      const cell = pending.pop()!;
+      const cell = pending.shift()!;
       const center = cellCenter(coordinates, cell);
       const radius = cell === root ? radiusMeters : Math.max(MIN_SUBDIVISION_RADIUS_METERS, cell.halfSide * Math.SQRT2);
       const started = Date.now();
@@ -83,7 +84,7 @@ export class PlacesServiceImpl implements PlacesService {
   async saveSearchHistory(record: SearchRecord): Promise<SearchRecord> {
     return this.historyAdapter.insert({
       ...record,
-      placeIDs: [...new Set(record.placeIDs)]
+      places: Array.from(new Map(record.places.map(place => [place.id, place])).values())
     });
   }
 }

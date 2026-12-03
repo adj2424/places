@@ -1,3 +1,4 @@
+import { isNearbyPlace, type NearbyPlace } from '../places/types'
 import { isLatLng, type LatLng } from '../map/display-geocode'
 
 export interface SearchRecord {
@@ -5,20 +6,21 @@ export interface SearchRecord {
   time: Date
   origin: LatLng | null
   radiusMeters: number
-  ids: string[]
+  places: NearbyPlace[]
 }
 
 export function parseSearchRecord(input: unknown): SearchRecord | undefined {
   if (!input || typeof input !== 'object') return
-  const { key, time, radiusMeters, origin, ids } = input as Record<string, unknown>
+  const { key, time, radiusMeters, origin, ids, places } = input as Record<string, unknown>
   if (typeof key !== 'string' || !key || typeof radiusMeters !== 'number' ||
       !(radiusMeters > 0 && radiusMeters <= 50000)) return
   if (origin !== null && !isLatLng(origin)) return
-  if (!Array.isArray(ids) || !ids.every(id => typeof id === 'string' && id.length > 0)) return
+  const savedPlaces = places ?? (Array.isArray(ids) ? ids.map(id => ({ id })) : undefined)
+  if (!Array.isArray(savedPlaces) || !savedPlaces.every(isNearbyPlace)) return
   if (typeof time !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(time)) return
   const date = new Date(time + 'T00:00:00Z')
   if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== time) return
-  return { key, time: date, radiusMeters, origin, ids }
+  return { key, time: date, radiusMeters, origin, places: savedPlaces }
 }
 
 export function mergeHistory(current: SearchRecord[], incoming: SearchRecord[]): SearchRecord[] {

@@ -42,8 +42,6 @@ During each successful `POST /find-places`, the local backend saves the searched
 2. In Supabase Data API settings, ensure `public` is included in **Exposed schemas**. The backend SDK reads and writes both tables using the backend secret key. Row-level security is enabled and client roles have no table grants.
 3. In the backend's gitignored `back/.env`, set `SUPABASE_URL` to the project's HTTPS URL and `SUPABASE_SECRET_KEY` to its backend secret key from project API Keys settings. Restart the backend. Keep this key exclusively on the server. [Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys)
 
-To display names and addresses in All searches, enable Maps JavaScript API and Places UI Kit in a billing-enabled Google Cloud project. Create a separate browser key with website restrictions for your frontend origin (locally `http://localhost:3000/*`) and API restrictions for those services. Set `VITE_GOOGLE_MAPS_BROWSER_KEY` in `front/.env.local` and restart Vite. Keep the server's `GOOGLE_API_KEY` in the backend. Place cards load up to 20 at a time and can incur Google usage charges. [Places UI Kit setup](https://developers.google.com/maps/documentation/javascript/places-ui-kit/get-started)
-
 ## HTTP API
 
 Base URL: `http://127.0.0.1:3001` (default `PORT`). No authentication. Full field reference: **[docs/api.md](./docs/api.md)**.

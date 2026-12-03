@@ -1,5 +1,5 @@
 import type { Express, Request, Response } from 'express';
-import { mapSearchRecordResponse } from './history-route.js';
+import { mapPlaceResponse, mapSearchRecordResponse } from './history-route.js';
 import { randomUUID } from 'node:crypto';
 import type { SearchRecord } from '../domain/history.js';
 import { performance } from 'node:perf_hooks';
@@ -128,12 +128,11 @@ export function registerPlacesRoutes(app: Express, placesService: PlacesService,
     const cancellation = new AbortController();
     const onClose = () => cancellation.abort();
     res.once('close', onClose);
-    let response: FindPlacesResponse;
+    let result: PlacesSearchResult;
     try {
       logger.info(searchContext, 'places search request');
-      const result = await placesService.getPlaces(coordinates, radiusMeters, primaryTypes, cancellation.signal);
+      result = await placesService.getPlaces(coordinates, radiusMeters, primaryTypes, cancellation.signal);
       if (res.destroyed) return;
-      response = mapFindPlacesResponse(result);
     } catch (error) {
       if (res.destroyed) return;
       logger.error({ error }, 'error finding places');
@@ -144,12 +143,13 @@ export function registerPlacesRoutes(app: Express, placesService: PlacesService,
       res.off('close', onClose);
     }
 
+    const response = mapFindPlacesResponse(result);
     const record: SearchRecord = {
       searchKey: randomUUID(),
       time: new Date(),
       coordinates,
       radiusMeters,
-      placeIDs: response.places.map(place => place.id)
+      places: result.places
     };
     let history;
     try {
@@ -179,14 +179,6 @@ export function registerPlacesRoutes(app: Express, placesService: PlacesService,
 }
 
 function mapFindPlacesResponse({ places, googlePlacesApiCalls }: PlacesSearchResult): FindPlacesResponse {
-  const ret = places.map(place => ({
-    id: place.id,
-    name: place.displayName?.text,
-    address: place.formattedAddress,
-    phone: place.nationalPhoneNumber,
-    types: place.types,
-    primaryType: place.primaryType
-  }));
-  return { places: ret, total: places.length, googlePlacesApiCalls };
+  return { places: places.map(mapPlaceResponse), total: places.length, googlePlacesApiCalls };
 }
 
