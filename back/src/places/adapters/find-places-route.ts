@@ -146,6 +146,7 @@ export function registerPlacesRoutes(app: Express, placesService: PlacesService,
     const response = mapFindPlacesResponse(result);
     const record: SearchRecord = {
       searchKey: randomUUID(),
+      searchAddress: isAddressRequest(request) ? request.address : null,
       time: new Date(),
       coordinates,
       radiusMeters,

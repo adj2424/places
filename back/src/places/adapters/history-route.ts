@@ -28,9 +28,12 @@ export function registerHistoryRoutes(app: Express, placesService: PlacesService
 export function mapSearchRecordResponse(record: SearchRecord) {
   return {
     key: record.searchKey,
+    searchAddress: record.searchAddress,
     time: record.time.toISOString().slice(0, 10),
     radiusMeters: record.radiusMeters,
-    origin: { lat: record.coordinates.latitude, lng: record.coordinates.longitude },
+    origin: record.coordinates.latitude == null || record.coordinates.longitude == null
+      ? null
+      : { lat: record.coordinates.latitude, lng: record.coordinates.longitude },
     ids: record.places.map(place => place.id),
     places: record.places.map(mapPlaceResponse)
   };

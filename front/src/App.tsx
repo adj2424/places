@@ -3,6 +3,7 @@ import { findPlaces } from './places/find-places-client'
 import type { FindPlacesRequest, FindPlacesResponse, NearbyPlace } from './places/types'
 import type { LatLng } from './map/display-geocode'
 import { SearchForm } from './search/SearchForm'
+import { HistoryColumn } from './search/HistoryColumn'
 import { PlaceList } from './results/PlaceList'
 import type { PlaceListStatus } from './results/PlaceList'
 import { DEFAULT_RADIUS_METERS } from './search/search-request'
@@ -10,6 +11,7 @@ import { mergeHistory, type SearchRecord } from './search/search-history'
 import { getHistory } from './search/search-history-client'
 
 const SearchAreaMap = lazy(() => import('./map/SearchAreaMap'))
+const GoogleHistoryMap = lazy(() => import('./map/GoogleHistoryMap'))
 
 function originFromBody(body: FindPlacesRequest): LatLng | null {
   if ('latitude' in body) {
@@ -27,6 +29,11 @@ export default function App() {
 
   const [history, setHistory] = useState<SearchRecord[]>([])
   const [showHistory, setShowHistory] = useState(false)
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const [historyFocusRequest, setHistoryFocusRequest] = useState(0)
+  const selected = history.find(record => record.key === selectedKey)
+  const selectedAreas = useMemo(() => selected?.origin
+    ? [{ origin: selected.origin, radiusMeters: selected.radiusMeters }] : [], [selected])
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [loadAttempt, setLoadAttempt] = useState(0)
   const choseView = useRef(false)
@@ -57,6 +64,9 @@ export default function App() {
     }
     return [...byId.values()]
   }, [history])
+
+  const historyPlaces = selected?.places ?? savedPlaces
+  const historyAreas = selected ? selectedAreas : savedAreas
 
   async function handleSearch(body: FindPlacesRequest) {
     choseView.current = true
@@ -108,6 +118,7 @@ export default function App() {
             className="rounded-lg border border-border px-4 py-2 aria-pressed:bg-accent aria-pressed:text-white"
             onClick={() => {
               choseView.current = true
+              setSelectedKey(null)
               setShowHistory(i === 1)
             }}>{label}</button>
         ))}
@@ -127,7 +138,11 @@ export default function App() {
         </p>
       ) : null}
 
-      <div className="grid items-start gap-4 md:grid-cols-2">
+      <div className={`grid items-start gap-4 ${showHistory ? 'md:grid-cols-[minmax(12rem,1fr)_2fr] lg:grid-cols-[1fr_2fr_1.5fr]' : 'md:grid-cols-2'}`}>
+        {showHistory && <HistoryColumn records={history} selectedKey={selectedKey} onSelect={key => {
+          setSelectedKey(key)
+          setHistoryFocusRequest(request => request + 1)
+        }} />}
         <Suspense
           fallback={
             <div className="min-h-72 overflow-hidden rounded-xl border border-border bg-surface">
@@ -136,12 +151,14 @@ export default function App() {
           }
         >
           <div>
-            <SearchAreaMap key={showHistory ? 'history' : 'current'} areas={showHistory ? savedAreas : currentAreas} />
-            {showHistory && savedAreas.length < history.length && <p role="status">Some search areas could not be placed on the map.</p>}
+            {showHistory && selected && !selected.origin
+              ? <p role="status" className="rounded-xl border border-border bg-surface p-4">No map location was saved for this search.</p>
+              : showHistory ? <GoogleHistoryMap areas={historyAreas} focusRequest={historyFocusRequest} /> : <SearchAreaMap areas={currentAreas} />}
+            {showHistory && !selected && savedAreas.length < history.length && <p role="status">Some search areas could not be placed on the map.</p>}
           </div>
         </Suspense>
         {showHistory && (loadState === 'ready' || history.length > 0) && (
-          <PlaceList status="success" places={savedPlaces} total={savedPlaces.length} />
+          <PlaceList status="success" places={historyPlaces} total={historyPlaces.length} />
         )}
         {!showHistory && <PlaceList
           status={status}

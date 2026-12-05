@@ -82,9 +82,20 @@ export class GoogleGeocodingAdapter {
   ) {}
 
   async geocode(address: string): Promise<Coordinates> {
+    const results = await this.requestGeocoding({ address });
+    const { lat, lng } = results[0]!.geometry.location;
+    return { latitude: lat, longitude: lng };
+  }
+
+  async reverseGeocode({ latitude, longitude }: Coordinates): Promise<string | null> {
+    const results = await this.requestGeocoding({ latlng: `${latitude},${longitude}` }, AbortSignal.timeout(3000));
+    return results.find(result => result.formatted_address.trim())?.formatted_address ?? null;
+  }
+
+  private async requestGeocoding(query: { address: string } | { latlng: string }, signal?: AbortSignal) {
     const started = Date.now();
     const params = new URLSearchParams({
-      address,
+      ...query,
       key: this.config.apiKey
     });
     const url = `${this.config.geocodingBaseUrl}?${params.toString()}`;
@@ -93,10 +104,10 @@ export class GoogleGeocodingAdapter {
       method: 'GET'
     });
 
-    requestLogger.info({ address }, 'google geocoding request');
+    requestLogger.info('google geocoding request');
     let response: Response;
     try {
-      response = await fetch(url);
+      response = await fetch(url, { signal });
     } catch {
       throw new GeocodeUnavailableError(Date.now() - started);
     }
@@ -124,12 +135,7 @@ export class GoogleGeocodingAdapter {
 
     classifyGeocodeResponse(status, Date.now() - started);
 
-    const { lat, lng } = results[0]!.geometry.location;
-    requestLogger.info(
-      { coordinates: { latitude: lat, longitude: lng }, address },
-      'google geocoding request successful'
-    );
-    return { latitude: lat, longitude: lng };
+    return results;
   }
 }
 

@@ -32,6 +32,8 @@ Product docs (CONCEPTS **Health** / **Upstream unavailability**, AGENTS adapter 
 
 ### Personal search history
 
+New records in both `GET /search-history` and the saved history response from `POST /find-places` include `searchAddress`. Address searches keep the submitted address. Coordinate searches use the formatted address returned by Google reverse geocoding for the original center. When no address is available, the value is `null`; results and the search center are still saved. Older records omit this field and do not trigger a lookup.
+
 - `GET /search-history` returns **200** with `{"records":[]}` or the saved records ordered by search date descending, then search key.
 
 ```json

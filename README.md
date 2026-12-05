@@ -36,6 +36,10 @@ Set `VITE_PLACES_BASE_URL` when the API uses a different URL. Run frontend check
 
 ### Combined search history
 
+Set `VITE_GOOGLE_MAPS_API_KEY` in `front/.env` for the Google map in **All searches**, then restart Vite (or rebuild for production). Use a browser key restricted to the Maps JavaScript API and the frontend's HTTP referrers, such as `http://localhost:3000/*`. The Geocoding API uses the separate backend key.
+
+Apply [migration 006](back/migrations/006_search_address.sql) to an existing history database before starting the updated backend. Each new search saves its typed address or, for coordinate searches, an address looked up at the search center. History falls back to coordinates if the lookup fails. Older rows keep their existing titles.
+
 During each successful `POST /find-places`, the local backend saves the searched circle and returned Place IDs in the `public` schema in hosted Supabase Postgres. All browsers connected to this backend share one personal history. Reopening **All searches** restores saved circles and unique Place IDs, including coverage from searches that returned no places. If saving fails, the current results remain visible with a warning.
 
 1. For a new Supabase database, run the SQL in [back/migrations](back/migrations) in numeric order. If both tables already exist in `places_history`, apply [004](back/migrations/004_history_table_access.sql) if outstanding, then [005](back/migrations/005_move_history_to_public.sql) to move them into `public` with their rows.

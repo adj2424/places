@@ -71,7 +71,7 @@ export class HistoryAdapter {
       .reader('search_area')
       .select(
         `
-        search_key,date,radius_meters,latitude,longitude,
+        *,
         search_places(
           place_id,formatted_address,national_phone_number,display_name,language_code,
           latitude,longitude,types,primary_type,website_uri
@@ -86,6 +86,7 @@ export class HistoryAdapter {
 
     const records: SearchRecord[] = data.map(row => ({
       searchKey: row.search_key,
+      searchAddress: row.search_address === '' ? null : row.search_address ?? undefined,
       time: new Date(row.date + 'T00:00:00Z'),
       radiusMeters: row.radius_meters,
       coordinates: { latitude: row.latitude, longitude: row.longitude },
@@ -102,6 +103,7 @@ export class HistoryAdapter {
       .writer('search_area')
       .insert({
         search_key: record.searchKey,
+        search_address: record.searchAddress ?? '',
         date,
         radius_meters: record.radiusMeters,
         latitude: record.coordinates.latitude,

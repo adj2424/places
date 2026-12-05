@@ -82,8 +82,17 @@ export class PlacesServiceImpl implements PlacesService {
   }
 
   async saveSearchHistory(record: SearchRecord): Promise<SearchRecord> {
+    let searchAddress = record.searchAddress ?? null;
+    if (searchAddress === null) {
+      try {
+        searchAddress = await this.googleGeocodingAdapter.reverseGeocode(record.coordinates);
+      } catch {
+        this.logger.warn({ searchKey: record.searchKey }, 'saving search without a resolved address');
+      }
+    }
     return this.historyAdapter.insert({
       ...record,
+      searchAddress,
       places: Array.from(new Map(record.places.map(place => [place.id, place])).values())
     });
   }
