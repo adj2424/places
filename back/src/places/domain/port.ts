@@ -17,5 +17,6 @@ export interface PlacesService {
     signal?: AbortSignal
   ): Promise<PlacesSearchResult>;
   getCoordinatesByAddress(address: string): Promise<Coordinates>;
+  getAddressByCoordinates(coordinates: Coordinates): Promise<string>;
 }
 

@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useMemo } from 'react'
-import { Circle, CircleMarker, MapContainer, TileLayer, useMap } from 'react-leaflet'
+import { useEffect, useMemo } from 'react'
+import { Circle, MapContainer, TileLayer, useMap } from 'react-leaflet'
 import { boundsForSearchArea } from './search-area-bounds'
 import 'leaflet/dist/leaflet.css'
 
@@ -59,26 +59,12 @@ export default function SearchAreaMap({ areas }: { areas: Area[] }) {
         />
         <FitAreas areas={circles} />
         {circles.map(({ origin, radiusMeters }) => (
-          <Fragment key={JSON.stringify([origin.lat, origin.lng, radiusMeters])}>
-            <CircleMarker
-              center={[origin.lat, origin.lng]}
-              radius={6}
-              pathOptions={{
-                color: '#1d4ed8',
-                fillColor: '#1d4ed8',
-                fillOpacity: 1,
-              }}
-            />
-            <Circle
-              center={[origin.lat, origin.lng]}
-              radius={radiusMeters}
-              pathOptions={{
-                color: '#1d4ed8',
-                fillColor: '#3b82f6',
-                fillOpacity: 0.15,
-              }}
-            />
-          </Fragment>
+          <Circle
+            key={JSON.stringify([origin.lat, origin.lng, radiusMeters])}
+            center={[origin.lat, origin.lng]}
+            radius={radiusMeters}
+            pathOptions={{ stroke: false, fill: true, fillColor: '#2563eb', fillOpacity: 0.35 }}
+          />
         ))}
       </MapContainer>
     </div>

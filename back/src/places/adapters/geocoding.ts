@@ -87,9 +87,12 @@ export class GoogleGeocodingAdapter {
     return { latitude: lat, longitude: lng };
   }
 
-  async reverseGeocode({ latitude, longitude }: Coordinates): Promise<string | null> {
+  async reverseGeocode({ latitude, longitude }: Coordinates): Promise<string> {
+    const started = Date.now();
     const results = await this.requestGeocoding({ latlng: `${latitude},${longitude}` }, AbortSignal.timeout(3000));
-    return results.find(result => result.formatted_address.trim())?.formatted_address ?? null;
+    const match = results.find(result => result.formatted_address.trim());
+    if (!match) throw new GeocodeInvalidResponseError(Date.now() - started);
+    return match.formatted_address;
   }
 
   private async requestGeocoding(query: { address: string } | { latlng: string }, signal?: AbortSignal) {
@@ -153,4 +156,3 @@ function classifyGeocodeResponse(status: GoogleGeocodeStatus, durationMs: number
       throw new GeocodeUnexpectedError(durationMs);
   }
 }
-

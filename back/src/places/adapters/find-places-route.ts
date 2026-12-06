@@ -143,11 +143,18 @@ export function registerPlacesRoutes(app: Express, placesService: PlacesService,
       res.off('close', onClose);
     }
 
+    const searchAddress = isAddressRequest(request)
+      ? request.address
+      : await placesService.getAddressByCoordinates(coordinates).catch(() => {
+          logger.warn('saving search without a resolved address');
+          return null;
+        });
+
     const response = mapFindPlacesResponse(result);
     const record: SearchRecord = {
       searchKey: randomUUID(),
-      searchAddress: isAddressRequest(request) ? request.address : null,
       time: new Date(),
+      searchAddress: searchAddress,
       coordinates,
       radiusMeters,
       places: result.places
@@ -182,4 +189,3 @@ export function registerPlacesRoutes(app: Express, placesService: PlacesService,
 function mapFindPlacesResponse({ places, googlePlacesApiCalls }: PlacesSearchResult): FindPlacesResponse {
   return { places: places.map(mapPlaceResponse), total: places.length, googlePlacesApiCalls };
 }
-

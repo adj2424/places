@@ -19,11 +19,6 @@ type SearchFormProps = {
   onSubmitSearch: (body: FindPlacesRequest) => void
 }
 
-function readRadius(value: string): number {
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : Number.NaN
-}
-
 function requestCurrentPosition(): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(resolve, reject, {
@@ -188,7 +183,7 @@ export function SearchForm({ disabled = false, onSubmitSearch }: SearchFormProps
           className={fieldInputClass}
           value={Number.isFinite(radiusMeters) ? radiusMeters : ''}
           disabled={disabled}
-          onChange={(event) => setRadiusMeters(readRadius(event.target.value))}
+          onChange={(event) => setRadiusMeters(event.currentTarget.valueAsNumber)}
         />
       </div>
 
