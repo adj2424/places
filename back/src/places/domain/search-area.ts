@@ -2,21 +2,15 @@ import type { Coordinates } from './coordinates.js';
 
 const EARTH_RADIUS_METERS = 6_371_008.8;
 const RADIANS = Math.PI / 180;
-// Allow for roundoff when a projected point lies exactly on a boundary.
-const ROUNDING_METERS = 1e-7;
 
 export type SearchCell = { east: number; north: number; halfSide: number };
 
-export function subdivide(cell: SearchCell, originalRadius: number): SearchCell[] {
+export function subdivide(cell: SearchCell): SearchCell[] {
   const halfSide = cell.halfSide / 2;
   const children: SearchCell[] = [];
   for (const east of [cell.east - halfSide, cell.east + halfSide]) {
     for (const north of [cell.north - halfSide, cell.north + halfSide]) {
-      const nearestEast = Math.max(0, Math.abs(east) - halfSide);
-      const nearestNorth = Math.max(0, Math.abs(north) - halfSide);
-      if (Math.hypot(nearestEast, nearestNorth) <= originalRadius + ROUNDING_METERS) {
-        children.push({ east, north, halfSide });
-      }
+      children.push({ east, north, halfSide });
     }
   }
   return children;
@@ -39,13 +33,4 @@ export function cellCenter(origin: Coordinates, cell: SearchCell): Coordinates {
     latitude: Math.atan2(vertical, Math.hypot(horizontal, east)) / RADIANS,
     longitude: ((longitude + 540) % 360) - 180
   };
-}
-
-export function withinRadius(origin: Coordinates, place: Coordinates, radius: number): boolean {
-  const halfLat = (place.latitude - origin.latitude) * RADIANS / 2;
-  const halfLon = (place.longitude - origin.longitude) * RADIANS / 2;
-  const haversine = Math.sin(halfLat) ** 2 +
-    Math.cos(origin.latitude * RADIANS) * Math.cos(place.latitude * RADIANS) * Math.sin(halfLon) ** 2;
-  const distance = 2 * EARTH_RADIUS_METERS * Math.asin(Math.sqrt(Math.min(1, haversine)));
-  return distance <= radius + ROUNDING_METERS;
 }

@@ -6,12 +6,10 @@ import type { GoogleGeocodingAdapter } from '../adapters/geocoding.js';
 import type { GooglePlace, PrimaryType } from '../domain/google-places.js';
 import type { PlacesSearchResult, PlacesService } from '../domain/port.js';
 import type { Coordinates } from '../domain/coordinates.js';
-import { cellCenter, subdivide, withinRadius, type SearchCell } from '../domain/search-area.js';
-import { GenericError } from '../domain/errors.js';
+import { cellCenter, subdivide, type SearchCell } from '../domain/search-area.js';
 
-const MIN_SUBDIVISION_RADIUS_METERS = 50;
+const MIN_SUBDIVISION_RADIUS_METERS = 100;
 const NEARBY_RESULT_CAP = 20;
-const MAX_NEARBY_SEARCH_CALLS = 20;
 
 export class PlacesServiceImpl implements PlacesService {
   constructor(
@@ -31,12 +29,11 @@ export class PlacesServiceImpl implements PlacesService {
     const root: SearchCell = { east: 0, north: 0, halfSide: radiusMeters };
     const pending = [root];
     let googlePlacesApiCalls = 0;
-    while (pending.length > 0 && googlePlacesApiCalls < MAX_NEARBY_SEARCH_CALLS) {
+    while (pending.length > 0) {
       signal?.throwIfAborted();
       const cell = pending.shift()!;
       const center = cellCenter(coordinates, cell);
-      const radius = cell === root ? radiusMeters : Math.max(MIN_SUBDIVISION_RADIUS_METERS, cell.halfSide * Math.SQRT2);
-      const started = Date.now();
+      const radius = cell.halfSide;
       googlePlacesApiCalls++;
       const places = await this.googlePlacesAdapter.getPlaces(
         center.latitude,
@@ -53,18 +50,11 @@ export class PlacesServiceImpl implements PlacesService {
           }
           continue;
         }
-        if (cell !== root) {
-          if (!place.location) {
-            this.logger.warn({ radiusMeters: radius }, 'nearby search result missing location during subdivision');
-            throw new GenericError(Date.now() - started);
-          }
-          if (!withinRadius(coordinates, place.location, radiusMeters)) continue;
-        }
         found.set(place.id, place);
       }
       if (places.length === NEARBY_RESULT_CAP && radius > MIN_SUBDIVISION_RADIUS_METERS) {
         this.logger.info({ radiusMeters: radius, resultCount: places.length }, 'subdividing capped nearby search');
-        pending.push(...subdivide(cell, radiusMeters));
+        pending.push(...subdivide(cell));
       }
     }
     const placesWithoutWebsites = Array.from(found.values()).filter(place => !place.websiteUri?.trim());
