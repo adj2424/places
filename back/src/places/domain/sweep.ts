@@ -14,7 +14,8 @@ type SearchCell = { east: number; north: number; radius: number };
 
 /**
  * Covers the Search area with Nearby Search calls, breadth-first. A cell that returns the 20-result cap
- * and has a radius over 100 m splits into five cells of half its radius: one per quadrant and one at its center.
+ * and has a radius over 100 m splits into five cells: one of half its radius per quadrant, and one of a quarter
+ * of its radius at its center.
  *
  * Places are kept once by ID, including those beyond the Search area. A place is dropped when any
  * sighting of it has a website.
@@ -52,7 +53,7 @@ export async function sweep(
 
 function split({ east, north, radius }: SearchCell): SearchCell[] {
   const half = radius / 2;
-  const children: SearchCell[] = [{ east, north, radius: half }];
+  const children: SearchCell[] = [{ east, north, radius: radius / 4 }];
   for (const eastOffset of [-half, half]) {
     for (const northOffset of [-half, half]) {
       children.push({ east: east + eastOffset, north: north + northOffset, radius: half });
@@ -61,21 +62,13 @@ function split({ east, north, radius }: SearchCell): SearchCell[] {
   return children;
 }
 
-// Rotate the origin toward its local east/north tangent direction on the sphere.
-// This form also defines child centers when the search starts at either pole.
 function cellCenter(origin: Coordinates, cell: SearchCell): Coordinates {
-  const distance = Math.hypot(cell.east, cell.north);
-  if (distance === 0) return origin;
-  const angle = distance / EARTH_RADIUS_METERS;
-  const latitude = origin.latitude * RADIANS;
-  const tangentScale = Math.sin(angle) / distance;
-  const east = cell.east * tangentScale;
-  const north = cell.north * tangentScale;
-  const horizontal = Math.cos(angle) * Math.cos(latitude) - north * Math.sin(latitude);
-  const vertical = Math.cos(angle) * Math.sin(latitude) + north * Math.cos(latitude);
-  const longitude = origin.longitude + Math.atan2(east, horizontal) / RADIANS;
+  if (cell.east === 0 && cell.north === 0) return origin;
+  const metersPerDegree = EARTH_RADIUS_METERS * RADIANS;
+  const longitude = origin.longitude + cell.east / (metersPerDegree * Math.cos(origin.latitude * RADIANS));
   return {
-    latitude: Math.atan2(vertical, Math.hypot(horizontal, east)) / RADIANS,
+    latitude: origin.latitude + cell.north / metersPerDegree,
     longitude: ((longitude + 540) % 360) - 180
   };
 }
+
