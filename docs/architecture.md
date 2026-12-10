@@ -90,7 +90,7 @@ front/src/main.tsx          React entry
 front/src/App.tsx           search state, request generation, panel layout
     ├─ front/src/search/    address or coordinates, radius, category selection
     ├─ front/src/places/    POST /find-places client, types, category catalog
-    ├─ front/src/map/       Leaflet search area and saved circles
+    ├─ front/src/map/       Google Maps search area and saved circles
     └─ front/src/results/   results, API call count, and failure states
 ```
 
@@ -100,7 +100,7 @@ A coordinate search uses its coordinates to center the map immediately. The back
 
 The results panel handles idle, loading, successful, invalid-address, too-many-types, and retryable failure states. An empty 200 is a success. It displays `googlePlacesApiCalls` when present and uses the returned place ID for Google Maps links. Place rows have no coordinates.
 
-Panel styles use Tailwind utilities on the JSX. Theme tokens and the Tailwind entry live in `front/src/index.css`. Leaflet CSS loads with the map module. Frontend tests live alongside the code.
+Panel styles use Tailwind utilities on the JSX. Theme tokens and the Tailwind entry live in `front/src/index.css`. Frontend tests live alongside the code.
 
 ## Historical documents
 

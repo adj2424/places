@@ -1,72 +1,88 @@
-import { useEffect, useMemo } from 'react'
-import { Circle, MapContainer, TileLayer, useMap } from 'react-leaflet'
-import { boundsForSearchArea } from './search-area-bounds'
-import 'leaflet/dist/leaflet.css'
+/// <reference types="google.maps" />
+import { importLibrary, setOptions } from '@googlemaps/js-api-loader'
+import { useEffect, useRef, useState } from 'react'
+type Area = { origin: { lat: number; lng: number }; radiusMeters: number }
 
-export type Area = { origin: { lat: number; lng: number }; radiusMeters: number }
+const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY?.trim()
+if (apiKey) setOptions({ key: apiKey })
 
-function wrappedAreas(areas: Area[]) {
-  const unique = [...new Map(areas.map(area => [
-    JSON.stringify([area.origin.lat, area.origin.lng, area.radiusMeters]), area,
-  ])).values()]
-  if (unique.length < 2) return unique
-  const longitudes = unique.map(area => area.origin.lng).sort((a, b) => a - b)
-  let start = longitudes[0]
-  let largestGap = start + 360 - longitudes[longitudes.length - 1]
-  for (let i = 1; i < longitudes.length; i++) {
-    const gap = longitudes[i] - longitudes[i - 1]
-    if (gap > largestGap) {
-      largestGap = gap
-      start = longitudes[i]
-    }
-  }
-  return unique.map(area => area.origin.lng >= start ? area : {
-    ...area, origin: { ...area.origin, lng: area.origin.lng + 360 },
-  })
-}
+const defaultCenter = { lat: 39.8283, lng: -98.5795 }
+const defaultZoom = 4
 
-function FitAreas({ areas }: { areas: Area[] }) {
-  const map = useMap()
+export default function SearchAreaMap({ areas, focusRequest, showOrigin, gestureHandling }: { gestureHandling: 'auto' | 'greedy'; areas: Area[]; focusRequest: number; showOrigin: boolean }) {
+  const container = useRef<HTMLDivElement>(null)
+  const [map, setMap] = useState<google.maps.Map | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+
   useEffect(() => {
-    if (!areas.length) return
-    const bounds = areas.map(area => boundsForSearchArea(area.origin, area.radiusMeters))
-    map.fitBounds(bounds.reduce((combined, next) => combined.extend(next)), {
-      padding: [28, 28], maxZoom: 16,
+    const element = container.current
+    if (!apiKey || !element) return
+    let active = true
+    Promise.all([importLibrary('maps'), importLibrary('marker')]).then(([{ Map }]) => {
+      if (active) setMap(new Map(element, {
+        center: defaultCenter,
+        zoom: defaultZoom,
+        streetViewControl: false,
+        mapTypeControl: false,
+        clickableIcons: false,
+      }))
+    }).catch(() => {
+      if (active) setLoadFailed(true)
     })
-  }, [areas, map])
-  return null
-}
+    return () => { active = false }
+  }, [])
 
-export default function SearchAreaMap({ areas }: { areas: Area[] }) {
-  const circles = useMemo(() => wrappedAreas(areas), [areas])
-  const origin = circles[0]?.origin
-  const center: [number, number] = origin ? [origin.lat, origin.lng] : [39.8283, -98.5795]
+  useEffect(() => {
+    map?.setOptions({ gestureHandling })
+  }, [map, gestureHandling])
+
+  useEffect(() => {
+    if (!map) return
+    if (areas.length === 0) {
+      map.setCenter(defaultCenter)
+      map.setZoom(defaultZoom)
+      return
+    }
+    const unique = new Map(areas.map(area => [
+      JSON.stringify([area.origin.lat, area.origin.lng, area.radiusMeters]), area,
+    ]))
+    const bounds = new google.maps.LatLngBounds()
+    const circles = Array.from(unique.values(), ({ origin, radiusMeters }) => {
+      const circle = new google.maps.Circle({
+        map,
+        center: origin,
+        radius: radiusMeters,
+        strokeOpacity: 0,
+        strokeWeight: 0,
+        fillColor: '#2563eb',
+        fillOpacity: 0.35,
+        clickable: false,
+      })
+      const extent = circle.getBounds()
+      if (extent) bounds.union(extent)
+      return circle
+    })
+    const marker = showOrigin ? new google.maps.Marker({
+      map,
+      position: areas[0].origin,
+      title: 'Search origin',
+    }) : null
+    if (!bounds.isEmpty()) map.fitBounds(bounds, 28)
+    return () => {
+      marker?.setMap(null)
+      circles.forEach(circle => circle.setMap(null))
+    }
+  }, [areas, map, focusRequest, showOrigin])
+
+  let message: string | undefined
+  if (!apiKey) message = 'Set VITE_GOOGLE_MAPS_API_KEY to display the map.'
+  else if (loadFailed) message = 'Google Maps could not load.'
+  else if (!map) message = 'Loading map…'
 
   return (
-    <div
-      className="min-h-72 overflow-hidden rounded-xl border border-border bg-surface"
-      aria-label="Search area"
-    >
-      <MapContainer
-        center={center}
-        zoom={origin ? 13 : 4}
-        scrollWheelZoom
-        className="h-72 w-full md:h-96"
-      >
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
-        <FitAreas areas={circles} />
-        {circles.map(({ origin, radiusMeters }) => (
-          <Circle
-            key={JSON.stringify([origin.lat, origin.lng, radiusMeters])}
-            center={[origin.lat, origin.lng]}
-            radius={radiusMeters}
-            pathOptions={{ stroke: false, fill: true, fillColor: '#2563eb', fillOpacity: 0.35 }}
-          />
-        ))}
-      </MapContainer>
+    <div aria-label="Search area" className="relative overflow-hidden rounded-xl border border-border bg-surface">
+      <div ref={container} className="h-72 w-full md:h-96" />
+      {message && <p role="status" className="absolute inset-0 p-4 text-muted">{message}</p>}
     </div>
   )
 }

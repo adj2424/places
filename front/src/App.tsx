@@ -11,7 +11,6 @@ import { mergeHistory, type SearchRecord } from './search/search-history'
 import { getHistory } from './search/search-history-client'
 
 const SearchAreaMap = lazy(() => import('./map/SearchAreaMap'))
-const GoogleHistoryMap = lazy(() => import('./map/GoogleHistoryMap'))
 
 function originFromBody(body: FindPlacesRequest): LatLng | null {
   if ('latitude' in body) {
@@ -36,16 +35,12 @@ export default function App() {
     ? [{ origin: selected.origin, radiusMeters: selected.radiusMeters }] : [], [selected])
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [loadAttempt, setLoadAttempt] = useState(0)
-  const choseView = useRef(false)
   useEffect(() => {
     const controller = new AbortController()
     getHistory(controller.signal).then(records => {
       if (controller.signal.aborted) return
       setHistory(previous => mergeHistory(previous, records))
       setLoadState('ready')
-      if (records.length && !choseView.current) {
-        setShowHistory(true)
-      }
     }).catch(() => {
       if (!controller.signal.aborted) setLoadState('failed')
     })
@@ -69,7 +64,6 @@ export default function App() {
   const historyAreas = selected ? selectedAreas : savedAreas
 
   async function handleSearch(body: FindPlacesRequest) {
-    choseView.current = true
     const generation = ++requestGeneration.current
     setResults(null)
     setStatus('loading')
@@ -117,7 +111,6 @@ export default function App() {
           <button key={label} type="button" aria-pressed={showHistory === (i === 1)}
             className="rounded-lg border border-border px-4 py-2 aria-pressed:bg-accent aria-pressed:text-white"
             onClick={() => {
-              choseView.current = true
               setSelectedKey(null)
               setShowHistory(i === 1)
             }}>{label}</button>
@@ -153,7 +146,7 @@ export default function App() {
           <div>
             {showHistory && selected && !selected.origin
               ? <p role="status" className="rounded-xl border border-border bg-surface p-4">No map location was saved for this search.</p>
-              : showHistory ? <GoogleHistoryMap areas={historyAreas} focusRequest={historyFocusRequest} /> : <SearchAreaMap areas={currentAreas} />}
+              : <SearchAreaMap gestureHandling={showHistory ? 'auto' : 'greedy'} areas={showHistory ? historyAreas : currentAreas} focusRequest={historyFocusRequest} showOrigin={!showHistory} />}
             {showHistory && !selected && savedAreas.length < history.length && <p role="status">Some search areas could not be placed on the map.</p>}
           </div>
         </Suspense>
