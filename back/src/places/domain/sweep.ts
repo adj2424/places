@@ -14,7 +14,7 @@ type SearchCell = { east: number; north: number; radius: number };
 
 /**
  * Covers the Search area with Nearby Search calls, breadth-first. A cell that returns the 20-result cap
- * and is wider than 100 m splits into five cells of half its radius: one per quadrant and one at its center.
+ * and has a radius over 100 m splits into five cells of half its radius: one per quadrant and one at its center.
  *
  * Places are kept once by ID, including those beyond the Search area. A place is dropped when any
  * sighting of it has a website.

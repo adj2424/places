@@ -67,6 +67,9 @@ describe('sweep', () => {
 
     expect(result.googlePlacesApiCalls).toBe(31);
     expect(calls.map(call => call.radiusMeters)).toEqual([400, ...Array(5).fill(200), ...Array(25).fill(100)]);
+    // Every split cell, including off-center ones, searches its own center again.
+    const centers = calls.map(call => `${call.center.latitude.toFixed(6)},${call.center.longitude.toFixed(6)}`);
+    for (const parent of centers.slice(1, 6)) expect(centers.slice(6)).toContain(parent);
   });
 
   it('keeps one copy of a place seen in several Search cells', async () => {
