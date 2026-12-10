@@ -89,9 +89,19 @@ The coordinates used to draw and fit the search area on the map. The backend ret
 
 The disk around the origin defined by the search radius. The map displays the disk as a circle and fits the viewport to it using the radius sent with the Places request.
 
+### Sweep
+
+Covering a Search area with Nearby Search calls. Nearby Search returns a capped number of places per call, so a Search cell whose call comes back full is split into smaller Search cells, and those are searched in turn. Places are kept once each, and a place counts as having a website if any sighting of it had one. Places found beyond the Search area's edge are kept. A Sweep always searches around each split cell's center, but it does not promise to reach every point of the Search area once cells are split, so a place in a dense area can be missed.
+_Avoid:_ "subdivision search", "quadtree search" as names for the process
+
+### Search cell
+
+One Nearby Search circle within a Sweep. The first Search cell is the Search area itself; a full Search cell is split into smaller ones until they are too small to split.
+_Avoid:_ calling a Search cell a Search area; the Search area is only the first cell
+
 ### Google Places API call count
 
-Number of Google Nearby Search calls the backend made for a successful request, including its initial search and any subdivision calls. The frontend displays the count supplied by `googlePlacesApiCalls`.
+Number of Google Nearby Search calls the backend made for a successful request: one per Search cell in its Sweep. The frontend displays the count supplied by `googlePlacesApiCalls`.
 
 ### Invalid search
 Places rejected the search because it could not use the request, typically an address it cannot geocode. Distinct from too many types, retryable failure, and a successful empty list. Distinct from form `SearchRequestError` (empty address, invalid radius, missing coordinates). The list tells the explorer to change the address; it does not mean Places or the network failed to run, and it does not mean the category set overflowed Google’s type cap.

@@ -3,13 +3,10 @@ import type { SearchRecord } from '../domain/history.js';
 import type { HistoryAdapter } from '../adapters/history.js';
 import type { GooglePlacesAdapter } from '../adapters/google.js';
 import type { GoogleGeocodingAdapter } from '../adapters/geocoding.js';
-import type { GooglePlace, PrimaryType } from '../domain/google-places.js';
+import type { PrimaryType } from '../domain/google-places.js';
 import type { PlacesSearchResult, PlacesService } from '../domain/port.js';
 import type { Coordinates } from '../domain/coordinates.js';
-import { cellCenter, subdivide, type SearchCell } from '../domain/search-area.js';
-
-const MIN_SUBDIVISION_RADIUS_METERS = 100;
-const NEARBY_RESULT_CAP = 20;
+import { sweep } from '../domain/sweep.js';
 
 export class PlacesServiceImpl implements PlacesService {
   constructor(
@@ -25,40 +22,18 @@ export class PlacesServiceImpl implements PlacesService {
     primaryTypes: PrimaryType[],
     signal?: AbortSignal
   ): Promise<PlacesSearchResult> {
-    const found = new Map<string, GooglePlace>();
-    const root: SearchCell = { east: 0, north: 0, halfSide: radiusMeters };
-    const pending = [root];
-    let googlePlacesApiCalls = 0;
-    while (pending.length > 0) {
-      signal?.throwIfAborted();
-      const cell = pending.shift()!;
-      const center = cellCenter(coordinates, cell);
-      const radius = cell.halfSide;
-      googlePlacesApiCalls++;
-      const places = await this.googlePlacesAdapter.getPlaces(
-        center.latitude,
-        center.longitude,
-        radius,
-        primaryTypes,
-        signal
-      );
-      for (const place of places) {
-        const existing = found.get(place.id);
-        if (existing) {
-          if (!existing.websiteUri?.trim() && place.websiteUri?.trim()) {
-            found.set(place.id, { ...existing, websiteUri: place.websiteUri });
-          }
-          continue;
-        }
-        found.set(place.id, place);
-      }
-      if (places.length === NEARBY_RESULT_CAP && radius > MIN_SUBDIVISION_RADIUS_METERS) {
-        this.logger.info({ radiusMeters: radius, resultCount: places.length }, 'subdividing capped nearby search');
-        pending.push(...subdivide(cell));
-      }
-    }
-    const placesWithoutWebsites = Array.from(found.values()).filter(place => !place.websiteUri?.trim());
-    return { places: placesWithoutWebsites, googlePlacesApiCalls };
+    const result = await sweep(
+      coordinates,
+      radiusMeters,
+      (center, radius, cellSignal) =>
+        this.googlePlacesAdapter.getPlaces(center.latitude, center.longitude, radius, primaryTypes, cellSignal),
+      signal
+    );
+    this.logger.info(
+      { radiusMeters, googlePlacesApiCalls: result.googlePlacesApiCalls, resultCount: result.places.length },
+      'sweep completed'
+    );
+    return result;
   }
 
   async getCoordinatesByAddress(address: string): Promise<Coordinates> {

@@ -22,6 +22,8 @@ outbound adapters (Google client, Places Nearby Search, Geocoding)
 
 `composition/` loads config, constructs services, and builds the Express app. `main.ts` only listens.
 
+The find-places Sweep is a pure domain module, `back/src/places/domain/sweep.ts`: it takes Nearby Search as a function and owns splitting, dedupe and the website filter.
+
 ### Dependency rule
 
 - Domain and service layers must not import Express, HTTP types, or client SDKs.
