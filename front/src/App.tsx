@@ -146,7 +146,7 @@ export default function App() {
           <div>
             {showHistory && selected && !selected.origin
               ? <p role="status" className="rounded-xl border border-border bg-surface p-4">No map location was saved for this search.</p>
-              : <SearchAreaMap gestureHandling={showHistory ? 'auto' : 'greedy'} areas={showHistory ? historyAreas : currentAreas} focusRequest={historyFocusRequest} showOrigin={!showHistory} />}
+              : <SearchAreaMap gestureHandling={showHistory ? 'auto' : 'greedy'} areas={showHistory ? historyAreas : currentAreas} focusRequest={historyFocusRequest} showOrigin={!showHistory && status === 'loading'} />}
             {showHistory && !selected && savedAreas.length < history.length && <p role="status">Some search areas could not be placed on the map.</p>}
           </div>
         </Suspense>
