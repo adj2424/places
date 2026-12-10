@@ -2,7 +2,7 @@
 
 OpenAPI-style reference for the **live** inbound HTTP surface. Source of truth: `back/src/health/adapters/health-routes.ts`, `back/src/health/adapters/google-health.ts`, and `back/src/places/adapters/find-places-route.ts`.
 
-Layer map and outbound adapters: [architecture.md](./architecture.md). Glossary: [CONCEPTS.md](../CONCEPTS.md).
+Layer map and outbound adapters: [architecture.md](./architecture.md). Glossary: [GLOSSARY.md](../GLOSSARY.md).
 
 ## Info
 
@@ -24,7 +24,7 @@ Process startup requires `GOOGLE_API_KEY`, `GOOGLE_PLACES_BASE_URL`, and `GOOGLE
 
 ## Living-docs drift
 
-Product docs (CONCEPTS **Health** / **Upstream unavailability**, AGENTS adapter error-mapping recipe, architecture **role** rows) describe intended Google Places connectivity/auth. **This file documents what the running process returns today.** When they differ, trust this file for request/response JSON and status bodies.
+Product docs (GLOSSARY **Health** / **Upstream unavailability**, CLAUDE.md error-mapping rules, architecture **role** rows) describe intended Google Places connectivity/auth. **This file documents what the running process returns today.** When they differ, trust this file for request/response JSON and status bodies.
 
 ---
 
@@ -92,7 +92,7 @@ Host: 127.0.0.1:3001
 
 ### `POST /find-places`
 
-Nearby search centered on a **search origin**: caller coordinates or a geocoded **request address** (see [CONCEPTS.md](../CONCEPTS.md)). Returns places mapped from Google Nearby Search.
+Nearby search centered on a **search origin**: caller coordinates or a geocoded **request address** (see [GLOSSARY.md](../GLOSSARY.md)). Returns places mapped from Google Nearby Search.
 
 **Operation:** findPlaces
 

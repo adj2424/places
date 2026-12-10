@@ -2,7 +2,7 @@
 
 The React and Vite app in `front/` calls the Node.js and Express API in `back/`. Each package has its own npm manifest and lockfile.
 
-How to add a feature: [AGENTS.md](../AGENTS.md). Glossary: [CONCEPTS.md](../CONCEPTS.md).
+Working rules: [CLAUDE.md](../CLAUDE.md). Glossary: [GLOSSARY.md](../GLOSSARY.md).
 
 ## Backend
 

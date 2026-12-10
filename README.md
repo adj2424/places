@@ -117,9 +117,9 @@ For status codes, XOR rules, and live vs intended behavior, see **[docs/api.md](
 ## Docs
 
 - **[docs/api.md](./docs/api.md)** — HTTP API reference (request/response fields, status codes, examples)
-- **[AGENTS.md](./AGENTS.md)** — how humans and coding agents add features
+- **[CLAUDE.md](./CLAUDE.md)** — working rules and architecture for humans and coding agents
 - **[docs/architecture.md](./docs/architecture.md)** — layer map and boundaries
-- **[CONCEPTS.md](./CONCEPTS.md)** — shared vocabulary
+- **[GLOSSARY.md](./GLOSSARY.md)** — shared vocabulary
 
 ## Backend scripts
 
