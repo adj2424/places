@@ -36,6 +36,7 @@ npm run build             # tsc -b && vite build — this is the frontend typech
 
 ## Working rules
 
+- **Never commit changes unless the user explicitly says to.** Finishing a task is not permission to commit; leave changes uncommitted in the working tree.
 - **Do not create, add, expand, or rewrite tests unless the user explicitly asks for tests in that request.** Fixes and features mean production code only.
 - Ask before adding new outbound integrations (beyond Google Nearby Search, Geocoding, and Supabase history), other persistence, auth, queues, deploy tooling, or exposing the service beyond localhost.
 - Frontend: ask before changing CORS, Places error mapping / results failure copy, adding result pins or inventing place coordinates, or adopting a hexagonal layout in the frontend.

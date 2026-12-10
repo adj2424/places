@@ -17,7 +17,7 @@ feature adapters (Express routes under back/src/health/, back/src/places/, …)
     ↓
 service / domain (per slice)
     ↓
-outbound adapters (Google client, Places Nearby Search, Geocoding)
+outbound adapters (Places Nearby Search, Geocoding, health ping, Supabase history)
 ```
 
 `composition/` loads config, constructs services, and builds the Express app. `main.ts` only listens.
@@ -27,8 +27,8 @@ The find-places Sweep is a pure domain module, `back/src/places/domain/sweep.ts`
 ### Dependency rule
 
 - Domain and service layers must not import Express, HTTP types, or client SDKs.
-- Adapters depend inward on domain/service ports.
-- Outbound Google I/O lives under `back/src/shared/client/` (intended shared client) and slice adapters, wired from `back/src/composition/build-app.ts`.
+- Route adapters depend on the domain service ports (`PlacesService`, `HealthService`). Outbound adapters have no port interfaces: the services take the concrete adapter classes, as type-only imports.
+- Outbound I/O lives in slice adapters, wired from `back/src/composition/build-app.ts`.
 
 ### Composition root
 
@@ -56,12 +56,16 @@ Adapter error-mapping (**400** validation / unmatched geocode, **502** upstream 
 
 | Adapter | Location | Role |
 |---------|----------|------|
-| Google HTTP client | `back/src/shared/client/client.ts` | Shared `fetch` + API key + field mask (GET/POST) |
 | Google Places nearby search | `back/src/places/adapters/google.ts` | `searchNearby` for find-places |
-| Google Geocoding v3 | `back/src/places/adapters/geocoding.ts` | Resolves a request address to the search origin using `GOOGLE_GEOCODING_BASE_URL` |
+| Google Geocoding v3 | `back/src/places/adapters/geocoding.ts` | Resolves a request address to the search origin, and a coordinate search's origin to an address for history, using `GOOGLE_GEOCODING_BASE_URL` |
+| Supabase search history | `back/src/places/adapters/history.ts` | `HistoryAdapter`: saves and lists searches through `back/src/shared/db/supabase.ts` |
 | Google Places health ping | `back/src/health/adapters/google-health.ts` | **Intended product:** Place Details GET for `/health` connectivity/auth. **Live today:** `HEAD https://www.google.com` — see [api.md](./api.md) |
 
-Composition wires health, find-places and search history in `buildApp`. Search history lives under `back/src/places/`. Its HTTP route and Supabase store live in `adapters/`. The places service depends on the domain’s `HistoryStore` port. It assigns the New York search day, deduplicates and orders Place IDs, and orders history newest first. Composition injects `SupabaseHistoryStore`, which maps records to the two history tables and queries them through the shared database reader and writer in the `public` schema using the backend service role. The browser reaches history through the local HTTP API. The backend inserts the circle, then inserts all Place IDs in one batch for nonempty searches. These are separate writes. If the second fails, the circle can remain without its places. A persistence failure is reported in the successful search response.
+The Google adapters call `fetch` directly. `back/src/shared/client/client.ts` defines a `GoogleClient` class that nothing imports.
+
+Composition wires health, find-places and search history in `buildApp`. Search history lives under `back/src/places/`: its HTTP route (`history-route.ts`) and `HistoryAdapter` (`history.ts`) are in `adapters/`. The places service uses the concrete `HistoryAdapter`. Before saving, the service removes duplicate places by ID; after listing, it sorts records newest first.
+
+`HistoryAdapter` converts the search time to a New York calendar day and maps each record to two tables, `search_area` (the circle and address) and `search_places` (one row of full place details per place). It reads and writes them through `SupabaseDb`, in the `public` schema with the backend secret key (`SUPABASE_SECRET_KEY`). It inserts the circle, then inserts all place rows in one batch for nonempty searches. These are separate writes. If the second fails, the circle can remain without its places. A persistence failure is reported in the successful search response. The browser reaches history through the local HTTP API.
 
 Validation for find-places lives at the HTTP edge (Zod).
 
